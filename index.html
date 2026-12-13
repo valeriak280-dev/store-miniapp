@@ -143,7 +143,9 @@ input:focus{border-color:var(--ac)}
 <div class="toast" id="toast"></div>
 
 <script>
-const tg = window.Telegram.WebApp, $ = id => document.getElementById(id);
+const tg = (window.Telegram && window.Telegram.WebApp) || {ready(){}, expand(){}, onEvent(){}, isVersionAtLeast: () => false, platform: 'unknown', initDataUnsafe: {}, BackButton: {show(){}, hide(){}, onClick(){}}, HapticFeedback: {}};
+if (!window.Telegram) console.warn('telegram-web-app.js не загрузился');
+const $ = id => document.getElementById(id);
 tg.ready(); tg.expand();
 const ok = v => { try { return tg.isVersionAtLeast(v); } catch (e) { return false; } };
 const nat = ok('6.1') && tg.platform !== 'unknown';
@@ -160,7 +162,15 @@ let userId = tg.initDataUnsafe?.user?.id || new URLSearchParams(location.search)
 let isAdmin = false, currentCards = [];
 
 // все обращения к серверу идут через одну функцию
-const gs = (name, args, cb) => google.script.run.withSuccessHandler(cb).withFailureHandler(() => toast('Не удалось загрузить данные'))[name](...args);
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwZ8kcaeb8Mnb73aEuj9okwxvB8i1upwSEqwTW7Xm6SZvXa1GyjZEChED5QUzzNEgsi/exec';
+const gs = (name, args, cb) => fetch(GAS_URL, {
+  method: 'POST',
+  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+  body: JSON.stringify({ action: name, args, initData: tg.initData })
+}).then(r => r.json()).then(r => {
+  if (r.error) throw new Error(r.error);
+  cb(r.data);
+}).catch(e => { console.warn(name, e); toast('Не удалось загрузить данные'); });
 const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const row = (l, v, x = '') => `<div class="row"><span>${l}</span><b>${v}${x}</b></div>`;
 const dv = s => ` <small>${s}</small>`;

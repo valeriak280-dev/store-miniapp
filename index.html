@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ared Riga</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#0c0a0b;--s1:#171416;--s2:#221d20;--line:rgba(255,255,255,.08);--tx:#f6f2f3;--mu:#9a9094;--ac:#ff2b3a;--ac2:#c9111e;--ok:#38c47c;--er:#ff6471;--top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+.screen{display:none;max-width:480px;margin:0 auto;padding:0 16px}
+.screen.on{display:block;animation:in .2s}
+@keyframes in{from{opacity:0}}
+.screen:not(#screen-main){padding-top:calc(var(--top) + 12px)}
+h2{font-size:28px;font-weight:800;letter-spacing:-.03em;margin:6px 0 16px}
+.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.back{display:inline-flex;align-items:center;gap:2px;background:none;border:0;color:var(--mu);font-size:15px;padding:6px 0;margin-bottom:4px;cursor:pointer}
+.back .i{transform:rotate(180deg);width:18px;height:18px}
+.nat .back{display:none}
+.hero{margin:0 -16px 16px;padding:calc(var(--top) + 110px) 20px 20px;background:linear-gradient(180deg,rgba(12,10,11,0) 25%,var(--bg) 100%),url(hero.jpg) center 20%/cover,#3a0a10}
+.hero small{color:rgba(255,255,255,.8);font-size:14px}
+.hero h1{font-size:32px;font-weight:800;letter-spacing:-.03em;margin:2px 0 0}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:6px 16px;margin-bottom:12px}
+.card.pad{padding:16px}
+.ld:empty::before{content:'Загрузка…';display:block;color:var(--mu);text-align:center;padding:12px}
+.lab{color:var(--mu);font-size:13px;padding:10px 0 2px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row span{color:var(--mu)}
+.row b{font-variant-numeric:tabular-nums;text-align:right}
+.row small{color:var(--mu);font-weight:400;margin-left:4px}
+.prog{color:var(--ac);letter-spacing:-1px;font-size:13px;padding:10px 0;border-bottom:1px solid var(--line)}
+.kpi{padding:18px;background:linear-gradient(135deg,#2a0b10,var(--s1))}
+.kpi .big{font-size:34px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kpi .mu{color:var(--mu);font-size:13px;margin-top:2px}
+.bar{height:6px;border-radius:3px;background:var(--s2);margin-top:12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ac);border-radius:3px;transition:width .4s}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.wide{grid-column:span 2}
+.tile{display:flex;flex-direction:column;gap:20px;padding:16px;background:var(--s1);border:1px solid var(--line);border-radius:20px;cursor:pointer}
+.tile:active{background:var(--s2)}
+.tile.wide{flex-direction:row;align-items:center;gap:14px}
+.tile>.i{margin-left:auto;color:var(--mu);width:18px;height:18px}
+.tile .ic{width:42px;height:42px;border-radius:13px;background:rgba(255,43,58,.14);color:var(--ac);display:grid;place-items:center}
+.tile b{font-size:16px}
+.tile small{display:block;color:var(--mu);font-size:13px;margin-top:2px}
+.tile.adm{border-color:rgba(255,43,58,.4)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px;border:0;border-radius:16px;background:var(--ac);color:#fff;font-weight:600;font-size:16px;font-family:inherit;margin-bottom:10px;cursor:pointer}
+.btn:active{transform:scale(.98);background:var(--ac2)}
+.btn.ghost{background:var(--s2);color:var(--tx)}
+.grid .btn{margin:0}
+.btn.left{justify-content:space-between;text-align:left}
+input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--s2);color:var(--tx);font-size:16px;font-family:inherit;outline:0;margin-bottom:10px}
+input:focus{border-color:var(--ac)}
+.task{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.task:last-child{border:0}
+.task small{color:var(--mu)}
+.chk{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--ok);background:none;color:var(--ok);display:grid;place-items:center;flex:none;cursor:pointer}
+.empty{text-align:center;color:var(--mu);padding:14px}
+.tcard{background:var(--s1);border-left:3px solid var(--ac);border-radius:14px;padding:14px;margin-bottom:10px}
+.tcard b{display:block;margin-bottom:4px}
+.tcard div{color:var(--mu);font-size:14px}
+.sum{padding:14px;border-radius:14px;background:var(--s2);color:var(--mu);text-align:center;font-style:italic}
+.opt{padding:14px 16px;border-radius:14px;background:var(--s2);border:1.5px solid transparent;margin-bottom:8px;cursor:pointer}
+.opt.correct{border-color:var(--ok);background:rgba(56,196,124,.12)}
+.opt.wrong{border-color:var(--er);background:rgba(255,100,113,.12)}
+.opt.dis{pointer-events:none}
+.res{padding:14px;border-radius:14px;margin-bottom:10px;font-size:14px}
+.cell{display:inline-block;padding:6px 12px;border-radius:10px;background:rgba(255,43,58,.14);color:var(--ac);font-weight:800;letter-spacing:.5px}
+.rk{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--s2);font-size:12px;font-weight:700;margin-right:10px}
+.rk.top{background:var(--ac);color:#fff}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--s2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<svg style="display:none"><defs>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></symbol>
+<symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></symbol>
+<symbol id="i-cap" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6.5 6.5 0 013.5 6"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+</defs></svg>
+
+<div id="screen-main" class="screen on">
+  <div class="hero"><small id="hello"></small><h1 id="user-greeting">Ared Riga</h1></div>
+  <div class="card kpi" id="kpi" style="display:none"></div>
+  <div class="grid" id="menu-main"></div>
+  <div id="adm-main" style="display:none"></div>
+</div>
+
+<div id="screen-metrics-menu" class="screen"><h2>Показатели</h2><div class="grid" id="menu-metrics"></div></div>
+<div id="screen-sales" class="screen"><h2>За месяц</h2><div class="card ld" id="metrics-card"></div></div>
+<div id="screen-week" class="screen"><h2>За неделю</h2><div class="card ld" id="week-card"></div></div>
+<div id="screen-plan" class="screen"><h2>План на день</h2><div class="card ld" id="plan-card"></div></div>
+<div id="screen-day" class="screen"><h2>Рутина дня</h2><div class="card pad ld" id="day-card"></div></div>
+<div id="screen-efficiency" class="screen"><h2>Команда</h2><div class="grid ld" id="eff-list"></div></div>
+<div id="screen-eff-detail" class="screen"><h2 id="eff-title">Сотрудник</h2><div class="card ld" id="eff-card"></div></div>
+<div id="screen-admin" class="screen"><h2>Админ-панель</h2><div class="grid" id="menu-admin"></div></div>
+
+<div id="screen-tasks" class="screen"><h2>Задачи</h2>
+  <div class="card pad"><input id="new-task-input" placeholder="Новая задача"><button class="btn" style="margin:0" onclick="addTask()">Добавить задачу</button></div>
+  <div class="card ld" id="tasks-list"></div></div>
+
+<div id="screen-shift" class="screen"><h2>Передача смены</h2>
+  <div class="card pad"><input id="new-shift-input" placeholder="Что передать на смену"><button class="btn" style="margin:0" onclick="addShiftTask()">Добавить</button></div>
+  <div class="card ld" id="shift-list"></div></div>
+
+<div id="screen-training" class="screen"><h2>Обучение</h2>
+  <div class="card"><div class="row"><span>Баллы</span><b id="user-score">0</b></div><div class="row"><span>Ошибки</span><b id="user-wrong">0</b></div></div>
+  <div class="grid"><button class="btn ghost" onclick="loadCards('Продукт')">Модели</button><button class="btn ghost" onclick="loadCards('Технология')">Технологии</button></div>
+  <button class="btn" onclick="startQuiz()">Пройти квиз</button>
+  <button class="btn ghost" onclick="loadLeaderboard()">Таблица лидеров</button></div>
+
+<div id="screen-card-list" class="screen"><h2 id="card-list-title">Темы</h2><div id="card-list-container"></div></div>
+<div id="screen-card-view" class="screen"><h2 id="card-view-title">Тема</h2><div id="card-view-container"></div></div>
+
+<div id="screen-quiz" class="screen"><h2 id="quiz-title">Вопрос</h2>
+  <div class="bar" style="margin:0 0 14px"><i id="qbar" style="width:0"></i></div>
+  <div class="card pad"><div id="quiz-topic" class="lab" style="padding-top:0"></div>
+    <p id="quiz-question" style="font-size:17px;font-weight:700;margin:0 0 16px"></p><div id="quiz-options"></div></div>
+  <div id="quiz-result" style="display:none"></div>
+  <button id="quiz-next-btn" class="btn" style="display:none" onclick="nextQuestion()">Дальше</button></div>
+
+<div id="screen-leaderboard" class="screen"><h2>Лидеры</h2><div class="card ld" id="leaderboard-list"></div></div>
+
+<div id="screen-stock" class="screen"><h2>Склад</h2>
+  <div class="card pad"><input id="stock-input" placeholder="Артикул или ячейка"><button class="btn" style="margin:0" onclick="searchStock()">Найти</button></div>
+  <div id="admin-stock-block" style="display:none"><button class="btn ghost" onclick="loadCellHistory()">История ячеек за сегодня</button></div>
+  <div id="stock-results"></div></div>
+
+<div id="screen-history" class="screen"><h2>История ячеек</h2><div class="card ld" id="history-list"></div></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram.WebApp, $ = id => document.getElementById(id);
+tg.ready(); tg.expand();
+const ok = v => { try { return tg.isVersionAtLeast(v); } catch (e) { return false; } };
+const nat = ok('6.1') && tg.platform !== 'unknown';
+if (nat) document.body.classList.add('nat');
+tg.onEvent('fullscreenFailed', e => console.warn('Fullscreen failed:', e.error));
+try {
+  if (ok('8.0') && !tg.isFullscreen) tg.requestFullscreen();
+  if (ok('7.7')) tg.disableVerticalSwipes();
+  if (ok('6.1')) { tg.setHeaderColor('#0c0a0b'); tg.setBackgroundColor('#0c0a0b'); }
+  if (ok('7.10')) tg.setBottomBarColor('#0c0a0b');
+} catch (e) {}
+
+let userId = tg.initDataUnsafe?.user?.id || new URLSearchParams(location.search).get('userId') || '1300386524';
+let isAdmin = false, currentCards = [];
+
+// все обращения к серверу идут через одну функцию
+const gs = (name, args, cb) => google.script.run.withSuccessHandler(cb).withFailureHandler(() => toast('Не удалось загрузить данные'))[name](...args);
+const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
+const row = (l, v, x = '') => `<div class="row"><span>${l}</span><b>${v}${x}</b></div>`;
+const dv = s => ` <small>${s}</small>`;
+const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.').replace(/[^\d.\-]/g, ''));
+const tile = (i, t, s, f, c = '') => `<div class="tile ${c}" onclick="${f}"><div class="ic">${ic(i)}</div><div><b>${t}</b><small>${s}</small></div>${c.includes('wide') ? ic('chev') : ''}</div>`;
+const hap = t => { try { t ? tg.HapticFeedback.notificationOccurred(t) : tg.HapticFeedback.impactOccurred('light'); } catch (e) {} };
+let tt; function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); }
+document.addEventListener('click', e => { if (e.target.closest('.tile,.btn,.opt,.chk')) hap(); });
+
+// навигация: родительский экран для кнопки «Назад»
+const P = {'screen-metrics-menu':'screen-main','screen-sales':'screen-metrics-menu','screen-week':'screen-metrics-menu','screen-efficiency':'screen-metrics-menu','screen-eff-detail':'screen-efficiency','screen-plan':'screen-main','screen-admin':'screen-main','screen-day':'screen-admin','screen-tasks':'screen-admin','screen-shift':'screen-admin','screen-training':'screen-main','screen-card-list':'screen-training','screen-card-view':'screen-card-list','screen-quiz':'screen-training','screen-leaderboard':'screen-training','screen-stock':'screen-main','screen-history':'screen-stock'};
+let cur = 'screen-main';
+function showScreen(id) {
+  cur = id;
+  document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
+  try { id === 'screen-main' ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {}
+  scrollTo(0, 0);
+}
+function back() { showScreen(P[cur] || 'screen-main'); }
+try { tg.BackButton.onClick(back); } catch (e) {}
+document.querySelectorAll('.screen:not(#screen-main)').forEach(s => s.insertAdjacentHTML('afterbegin', `<button class="back" onclick="back()">${ic('chev')} Назад</button>`));
+
+// меню
+$('menu-main').innerHTML =
+  tile('chart', 'Показатели', 'Месяц, неделя, команда', "showScreen('screen-metrics-menu')") +
+  tile('target', 'План на день', 'Цели по продажам', "showScreen('screen-plan')") +
+  tile('cap', 'Обучение', 'Карточки и квиз', "showScreen('screen-training')") +
+  tile('box', 'Склад', 'Артикулы и ячейки', "showScreen('screen-stock')");
+$('adm-main').innerHTML = tile('sliders', 'Админ-панель', 'Задачи, смена, рутина', "showScreen('screen-admin')", 'wide adm');
+$('menu-metrics').innerHTML =
+  tile('cal', 'За месяц', 'Итоги и метрики', "loadMetrics('month')") +
+  tile('clock', 'За неделю', 'План и отклонения', "loadMetrics('week')") +
+  tile('users', 'Эффективность сотрудников', 'Продажи и выполнение плана', "showScreen('screen-efficiency')", 'wide');
+$('menu-admin').innerHTML =
+  tile('list', 'Задачи', 'Для команды', 'loadTasks()') +
+  tile('moon', 'Смена', 'Что передать', 'loadShift()') +
+  tile('sun', 'Рутина дня', 'Рутина и собрание', "showScreen('screen-day')", 'wide');
+
+// инициализация
+addEventListener('DOMContentLoaded', () => {
+  const h = new Date().getHours();
+  $('hello').textContent = h < 5 || h >= 22 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
+
+  gs('apiGetUserContext', [userId], c => {
+    isAdmin = c.isAdmin;
+    $('user-greeting').textContent = c.name;
+    if (isAdmin) { $('adm-main').style.display = 'block'; $('admin-stock-block').style.display = 'block'; }
+  });
+
+  gs('apiGetDashboardData', [userId], d => {
+    $('user-score').textContent = d.score; $('user-wrong').textContent = d.wrongScore;
+    const m = d.metrics;
+    if (!m) { $('metrics-card').innerHTML = '<p class="empty">Не удалось загрузить данные</p>'; return; }
+    $('metrics-card').innerHTML = `<div class="lab">${m.month}</div>` + row('План продаж', m.planSales + ' ₽') + row('Факт продаж', m.factSales + ' ₽') + row('SPV', m.spv + ' ₽') + row('CR', m.cr) + row('ATV', m.atv + ' ₽') + row('UPT', m.upt);
+    const f = num(m.factSales), p = num(m.planSales);
+    if (p > 0 && !isNaN(f)) {
+      $('kpi').innerHTML = `<div class="mu">Продажи за ${m.month}</div><div class="big">${m.factSales} ₽</div><div class="mu">План ${m.planSales} ₽, выполнено ${Math.round(f / p * 100)}%</div><div class="bar"><i style="width:${Math.min(100, f / p * 100)}%"></i></div>`;
+      $('kpi').style.display = 'block';
+    }
+  });
+
+  gs('apiGetPlan', [], p => {
+    if (!p.planSales) return;
+    $('plan-card').innerHTML = row('План продаж', p.planSales + ' ₽') + row('SPV', p.spv + ' ₽') + row('CR', p.conversion) + row('ATV', p.avgCheck + ' ₽');
+  });
+
+  gs('apiGetDay', [], d => {
+    if (!d.date) return;
+    const li = a => a.map(t => `<div class="row" style="padding:8px 0;border:0"><span style="color:var(--tx)">${t}</span></div>`).join('');
+    $('day-card').innerHTML = `<b>${d.date}</b><div class="lab">Рутина</div>${li(d.routine)}<div class="lab">Собрание</div>${li(d.meeting)}`;
+  });
+
+  loadEfficiencyList();
+});
+
+// показатели
+function loadMetrics(type) {
+  if (type === 'month') return showScreen('screen-sales');
+  showScreen('screen-week'); $('week-card').innerHTML = '';
+  gs('apiGetWeekData', [], w => {
+    if (w.error) { $('week-card').innerHTML = `<p class="empty">${w.error}</p>`; return; }
+    $('week-card').innerHTML = `<div class="lab">${w.label}</div>` + row('План на неделю', w.planWeek + ' ₽') + row('Факт', w.factSales + ' ₽') +
+      `<div class="prog">${w.progress}</div>` +
+      row('SPV, план', w.planSpv + ' ₽') + row('SPV, факт', w.factSpv + ' ₽', dv(w.spvDeviation)) +
+      row('CR, план', w.planCr) + row('CR, факт', w.factCr, dv(w.crDeviation)) +
+      row('ATV, план', w.planAtv + ' ₽') + row('ATV, факт', w.factAtv + ' ₽', dv(w.atvDeviation)) +
+      row('UPT, план', w.planUpt) + row('UPT, факт', w.factUpt, dv(w.uptDeviation));
+  });
+}
+
+function loadEfficiencyList() {
+  gs('apiGetStaffList', [], list => {
+    $('eff-list').innerHTML = list.map(s => `<button class="btn ghost" onclick="loadEffDetail(${s.index})">${s.short}</button>`).join('');
+  });
+}
+
+function loadEffDetail(index) {
+  showScreen('screen-eff-detail'); $('eff-card').innerHTML = '';
+  gs('apiGetStaffDetails', [index], p => {
+    $('eff-title').textContent = p.name;
+    $('eff-card').innerHTML = row('План продаж', p.planSales + ' ₽') + row('Факт продаж', p.factSales + ' ₽') + row('Выполнение', p.completion) +
+      (p.championPlan ? row('План чемпиона', p.championPlan + ' ₽') : '') + row('ATV', p.avgCheck + ' ₽') + row('UPT', p.upt) + row('SPLH', p.splash);
+  });
+}
+
+// задачи
+function loadTasks() {
+  showScreen('screen-tasks'); $('tasks-list').innerHTML = '';
+  gs('apiGetTasks', [], tasks => {
+    $('tasks-list').innerHTML = tasks.length ? tasks.map(t => `<div class="task"><div><div>${t.task}</div><small>${t.assignee}, до ${t.deadline}</small></div><button class="chk" onclick="completeTask(${t.row})">${ic('check')}</button></div>`).join('') : '<p class="empty">Все задачи выполнены</p>';
+  });
+}
+function completeTask(row) { gs('apiCompleteTask', [row, userId], () => { hap('success'); loadTasks(); }); }
+function addTask() {
+  const i = $('new-task-input'), v = i.value.trim(); if (!v) return;
+  gs('apiAddTask', [v, userId], r => { if (r) { i.value = ''; loadTasks(); } else toast('Нет свободных строк'); });
+}
+
+// передача смены
+function loadShift() {
+  showScreen('screen-shift'); $('shift-list').innerHTML = '';
+  gs('apiGetShift', [], d => {
+    let h = `<div class="lab">${d.date}</div>`;
+    h += d.tasks.length ? d.tasks.map(t => `<div class="task"><div>${t.task}</div><button class="chk" onclick="completeShiftTask(${t.row})">${ic('check')}</button></div>`).join('') : '<p class="empty">Задач нет</p>';
+    if (d.name) h += `<p class="empty">Передал(а): ${d.name}</p>`;
+    $('shift-list').innerHTML = h;
+  });
+}
+function completeShiftTask(row) { gs('apiCompleteShiftTask', [row], () => { hap('success'); loadShift(); }); }
+function addShiftTask() {
+  const i = $('new-shift-input'), v = i.value.trim(); if (!v) return;
+  gs('apiAddShiftTask', [v], r => { if (r) { i.value = ''; loadShift(); } else toast('Список задач заполнен'); });
+}
+
+// обучение
+function loadCards(cat) {
+  $('card-list-title').textContent = cat === 'Продукт' ? 'Модели' : 'Технологии';
+  $('card-list-container').innerHTML = '<p class="empty">Загрузка…</p>';
+  showScreen('screen-card-list');
+  gs('apiGetCards', [cat], topics => {
+    currentCards = topics;
+    $('card-list-container').innerHTML = topics.length ? topics.map((t, i) => `<button class="btn ghost left" onclick="openCard(${i})">${t.topic}${ic('chev')}</button>`).join('') : '<p class="empty">Карточек пока нет</p>';
+  });
+}
+function openCard(index) {
+  const t = currentCards[index]; $('card-view-title').textContent = t.topic;
+  let h = '', s = '';
+  t.items.forEach(i => {
+    if (i.title || i.desc) h += `<div class="tcard">${i.title ? `<b>${i.title}</b>` : ''}${i.desc ? `<div>${i.desc}</div>` : ''}</div>`;
+    if (i.summary) s = i.summary;
+  });
+  $('card-view-container').innerHTML = h + (s ? `<div class="sum">${s}</div>` : '');
+  showScreen('screen-card-view');
+}
+
+// квиз
+let quizQuestions = [], qi = 0, selected = null;
+function startQuiz() {
+  showScreen('screen-quiz');
+  $('quiz-question').textContent = 'Загрузка…'; $('quiz-options').innerHTML = '';
+  $('quiz-next-btn').style.display = 'none'; $('quiz-result').style.display = 'none'; $('qbar').style.width = '0';
+  gs('apiGetQuizQuestions', [userId], q => { quizQuestions = q || []; qi = 0; renderQuestion(); });
+}
+function renderQuestion() {
+  $('quiz-next-btn').style.display = 'none'; $('quiz-result').style.display = 'none'; selected = null;
+  if (qi >= quizQuestions.length) {
+    $('quiz-title').textContent = 'Квиз пройден'; $('quiz-topic').textContent = '';
+    $('quiz-question').textContent = quizQuestions.length ? 'Вы ответили на все вопросы.' : 'Новых вопросов пока нет.';
+    $('quiz-options').innerHTML = ''; $('qbar').style.width = '100%';
+    gs('apiGetDashboardData', [userId], d => { $('user-score').textContent = d.score; $('user-wrong').textContent = d.wrongScore; });
+    return;
+  }
+  const q = quizQuestions[qi];
+  $('quiz-title').textContent = `Вопрос ${qi + 1} из ${quizQuestions.length}`;
+  $('qbar').style.width = (qi / quizQuestions.length * 100) + '%';
+  $('quiz-topic').textContent = q.topic; $('quiz-question').textContent = q.techOrQuestion;
+  $('quiz-options').innerHTML = [1, 2, 3, 4].filter(i => q['opt' + i]).map(i => `<div class="opt" data-i="${i}" onclick="selectOption(${i},this)">${q['opt' + i]}</div>`).join('');
+}
+function selectOption(choice, el) {
+  if (selected !== null) return; selected = choice;
+  const q = quizQuestions[qi], right = String(choice) === String(q.correct);
+  document.querySelectorAll('.opt').forEach(o => { o.classList.add('dis'); if (o.dataset.i === String(q.correct)) o.classList.add('correct'); });
+  if (!right) el.classList.add('wrong');
+  hap(right ? 'success' : 'error');
+  gs('apiSubmitQuizAnswer', [userId, q.index, choice, right], isNew => {
+    let r = right ? `<div class="res" style="background:rgba(56,196,124,.12);color:var(--ok)">Верно${isNew ? ', +1 балл' : ''}</div>` : '<div class="res" style="background:rgba(255,100,113,.12);color:var(--er)">Неверно</div>';
+    if (q.explanation) r += `<div class="res" style="background:var(--s1);border:1px solid var(--line)"><b>Пояснение</b><br>${q.explanation}</div>`;
+    $('quiz-result').innerHTML = r; $('quiz-result').style.display = 'block'; $('quiz-next-btn').style.display = 'flex';
+  });
+}
+function nextQuestion() { qi++; renderQuestion(); }
+
+// склад
+function searchStock() {
+  const q = $('stock-input').value.trim(); if (!q) return;
+  const res = $('stock-results'); res.innerHTML = '<p class="empty">Ищу…</p>';
+  if (/^[A-ZА-Я]\d{1,3}[A-ZА-Я]$/i.test(q)) {
+    gs('apiSearchCell', [q], items => {
+      res.innerHTML = items.length ? `<div class="card"><div class="lab">В ячейке ${q.toUpperCase()}</div>${items.map(i => `<div class="row"><div><b>${i.article}</b><br><span style="font-size:13px">${i.name}</span></div></div>`).join('')}</div>` : '<p class="empty">В ячейке пусто</p>';
+    });
+  } else {
+    gs('apiSearchStock', [q], items => {
+      res.innerHTML = items.length ? items.map(i => `<div class="card pad"><b style="font-size:17px">${i.article}</b><div style="color:var(--mu);margin:2px 0 12px">${i.name}</div><span class="cell">${i.cells}</span>${isAdmin ? `<button class="btn ghost" style="margin:12px 0 0" onclick="editCell('${i.article}')">Сменить ячейку</button>` : ''}</div>`).join('') : '<p class="empty">Ничего не найдено</p>';
+    });
+  }
+}
+function editCell(article) {
+  const c = prompt(`Новая ячейка для артикула ${article}:`); if (!c) return;
+  gs('apiUpdateCell', [article, c, userId], r => { if (r) { toast('Ячейка обновлена'); searchStock(); } else toast('Не удалось обновить ячейку'); });
+}
+function loadCellHistory() {
+  showScreen('screen-history'); $('history-list').innerHTML = '';
+  gs('apiGetCellHistory', [], h => {
+    $('history-list').innerHTML = h.length ? h.map(x => `<div class="row"><div><b>${x.article}</b><br><span style="color:var(--mu);text-decoration:line-through">${x.oldCell}</span> → <b style="color:var(--ok)">${x.newCell}</b><br><small style="margin:0">${x.person}</small></div></div>`).join('') : '<p class="empty">Сегодня ячейки не меняли</p>';
+  });
+}
+
+// лидеры
+function loadLeaderboard() {
+  showScreen('screen-leaderboard'); $('leaderboard-list').innerHTML = '';
+  gs('apiGetLeaderboard', [], s => {
+    $('leaderboard-list').innerHTML = s.length ? s.map((x, i) => `<div class="row"><span style="color:var(--tx)"><span class="rk ${i < 3 ? 'top' : ''}">${i + 1}</span>${x.name}</span><b>${x.score}</b></div>`).join('') : '<p class="empty">Пока никто не набрал баллов</p>';
+  });
+}
+</script>
+</body>
+</html>

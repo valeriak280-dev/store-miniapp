@@ -73,6 +73,11 @@ input:focus{border-color:var(--ac)}
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(23,20,22,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
 #tabs button{flex:1;background:none;border:0;color:var(--mu);font-size:11px;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
 #tabs button.on{color:var(--ac)}
+.grid .empty{grid-column:span 2}
+.topic{justify-content:flex-start;text-align:left;font-size:15px;line-height:1.25;padding:14px;min-height:64px;word-break:break-word}
+.chips{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
+.chips b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.chips small{color:var(--mu);font-size:12px}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:11;transform:translateX(-50%);background:var(--s2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 </style>
@@ -98,6 +103,7 @@ input:focus{border-color:var(--ac)}
 <div id="screen-main" class="screen on">
   <div class="hero"><small id="hello"></small><h1 id="user-greeting">Ared Riga</h1></div>
   <div class="card kpi" id="kpi" style="display:none"></div>
+  <div class="card pad" id="plan-home" style="display:none"></div>
   <div class="card kpi" id="me" style="display:none"></div>
   <div class="card pad" id="meeting" style="display:none"></div>
 </div>
@@ -125,7 +131,7 @@ input:focus{border-color:var(--ac)}
   <button class="btn" onclick="startQuiz()">Пройти квиз</button>
   <button class="btn ghost" onclick="loadLeaderboard()">Таблица лидеров</button></div>
 
-<div id="screen-card-list" class="screen"><h2 id="card-list-title">Темы</h2><div id="card-list-container"></div></div>
+<div id="screen-card-list" class="screen"><h2 id="card-list-title">Темы</h2><div class="grid" id="card-list-container"></div></div>
 <div id="screen-card-view" class="screen"><h2 id="card-view-title">Тема</h2><div id="card-view-container"></div></div>
 
 <div id="screen-quiz" class="screen"><h2 id="quiz-title">Вопрос</h2>
@@ -263,6 +269,8 @@ addEventListener('DOMContentLoaded', () => {
     if (!p.planSales) return;
     $('plan-card').innerHTML = row('План продаж', p.planSales + ' ₽') + row('SPV', p.spv + ' ₽') + row('CR', p.conversion) + row('ATV', p.avgCheck + ' ₽');
     PL = p; renderMonth();
+    $('plan-home').innerHTML = `<div class="lab" style="padding-top:0">План на день</div><div class="chips"><div><b>${p.planSales} ₽</b><small>продажи</small></div><div><b>${p.spv} ₽</b><small>SPV</small></div><div><b>${p.conversion}</b><small>CR</small></div></div>`;
+    $('plan-home').style.display = 'block';
   });
 
   gs('apiGetDay', [], d => {
@@ -355,7 +363,7 @@ function loadCards(cat) {
   showScreen('screen-card-list');
   gs('apiGetCards', [cat], topics => {
     currentCards = topics;
-    $('card-list-container').innerHTML = topics.length ? topics.map((t, i) => `<button class="btn ghost left" onclick="openCard(${i})">${t.topic}${ic('chev')}</button>`).join('') : '<p class="empty">Карточек пока нет</p>';
+    $('card-list-container').innerHTML = topics.length ? topics.map((t, i) => `<button class="btn ghost topic" onclick="openCard(${i})">${t.topic}</button>`).join('') : '<p class="empty">Карточек пока нет</p>';
   });
 }
 function openCard(index) {

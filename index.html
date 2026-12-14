@@ -174,14 +174,30 @@ let isAdmin = false, currentCards = [];
 
 // все обращения к серверу идут через одну функцию
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwZ8kcaeb8Mnb73aEuj9okwxvB8i1upwSEqwTW7Xm6SZvXa1GyjZEChED5QUzzNEgsi/exec';
-const gs = (name, args, cb) => fetch(GAS_URL, {
-  method: 'POST',
-  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-  body: JSON.stringify({ action: name, args, initData: tg.initData })
-}).then(r => r.json()).then(r => {
-  if (r.error) throw new Error(r.error);
-  cb(r.data);
-}).catch(e => { console.warn(name, e); toast('Не удалось загрузить данные'); });
+// кеш на телефоне: сначала показываем сохранённое, затем обновляем с сервера
+const CACHEABLE = ['apiGetUserContext','apiGetDashboardData','apiGetPlan','apiGetDay','apiGetStaffList','apiGetStaffDetails','apiGetWeekData','apiGetCards','apiGetLeaderboard'];
+const DROP = { apiSubmitQuizAnswer: ['apiGetDashboardData', 'apiGetLeaderboard'] }; // что сбросить после действия
+const ckey = (name, args) => `ared1:${userId}:${name}:${JSON.stringify(args)}`;
+const cget = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && Date.now() - v.t < 864e5 ? v.d : undefined; } catch (e) {} };
+const cset = (k, d) => { try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch (e) {} };
+const cdrop = name => { try { Object.keys(localStorage).filter(k => k.startsWith(`ared1:${userId}:${name}:`)).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
+const inflight = {};
+const gs = (name, args, cb) => {
+  const cache = CACHEABLE.includes(name), key = ckey(name, args);
+  if (cache) { const c = cget(key); if (c !== undefined) cb(c); }
+  if (inflight[key]) { inflight[key].push(cb); return; }   // такой же запрос уже идёт
+  inflight[key] = [cb];
+  fetch(GAS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: name, args, initData: tg.initData })
+  }).then(r => r.json()).then(r => {
+    if (r.error) throw new Error(r.error);
+    if (cache) cset(key, r.data); else (DROP[name] || []).forEach(cdrop);
+    const cbs = inflight[key]; delete inflight[key];
+    cbs.forEach(f => f(r.data));
+  }).catch(e => { delete inflight[key]; console.warn(name, e); toast('Не удалось загрузить данные'); });
+};
 const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const row = (l, v, x = '') => `<div class="row"><span>${l}</span><b>${v}${x}</b></div>`;
 const dv = s => ` <small>${s}</small>`;
@@ -249,7 +265,7 @@ addEventListener('DOMContentLoaded', () => {
   gs('apiGetUserContext', [userId], c => {
     isAdmin = c.isAdmin;
     $('user-greeting').textContent = c.name;
-    if (isAdmin) $('admin-stock-block').style.display = 'block';
+    $('admin-stock-block').style.display = isAdmin ? 'block' : 'none';
     renderTabs(); if (!c.noSales) { ME.name = c.label || c.name; ME.exact = !!c.label; findMe(); }
   });
 

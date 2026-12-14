@@ -8,7 +8,7 @@
 <style>
 :root{--bg:#0c0a0b;--s1:#171416;--s2:#221d20;--line:rgba(255,255,255,.08);--tx:#f6f2f3;--mu:#9a9094;--ac:#ff2b3a;--ac2:#c9111e;--ok:#38c47c;--er:#ff6471;--top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .screen{display:none;max-width:480px;margin:0 auto;padding:0 16px}
 .screen.on{display:block;animation:in .2s}
 @keyframes in{from{opacity:0}}
@@ -70,7 +70,10 @@ input:focus{border-color:var(--ac)}
 .cell{display:inline-block;padding:6px 12px;border-radius:10px;background:rgba(255,43,58,.14);color:var(--ac);font-weight:800;letter-spacing:.5px}
 .rk{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--s2);font-size:12px;font-weight:700;margin-right:10px}
 .rk.top{background:var(--ac);color:#fff}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--s2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(23,20,22,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+#tabs button{flex:1;background:none;border:0;color:var(--mu);font-size:11px;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+#tabs button.on{color:var(--ac)}
+.toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:11;transform:translateX(-50%);background:var(--s2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 </style>
 </head>
@@ -87,6 +90,7 @@ input:focus{border-color:var(--ac)}
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6.5 6.5 0 013.5 6"/></symbol>
 <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
 </defs></svg>
@@ -94,8 +98,8 @@ input:focus{border-color:var(--ac)}
 <div id="screen-main" class="screen on">
   <div class="hero"><small id="hello"></small><h1 id="user-greeting">Ared Riga</h1></div>
   <div class="card kpi" id="kpi" style="display:none"></div>
-  <div class="grid" id="menu-main"></div>
-  <div id="adm-main" style="display:none"></div>
+  <div class="card kpi" id="me" style="display:none"></div>
+  <div class="card pad" id="meeting" style="display:none"></div>
 </div>
 
 <div id="screen-metrics-menu" class="screen"><h2>Показатели</h2><div class="grid" id="menu-metrics"></div></div>
@@ -140,6 +144,7 @@ input:focus{border-color:var(--ac)}
 
 <div id="screen-history" class="screen"><h2>История ячеек</h2><div class="card ld" id="history-list"></div></div>
 
+<nav id="tabs"></nav>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -178,32 +183,53 @@ const num = s => parseFloat(String(s).replace(/\s/g, '').replace(',', '.').repla
 const tile = (i, t, s, f, c = '') => `<div class="tile ${c}" onclick="${f}"><div class="ic">${ic(i)}</div><div><b>${t}</b><small>${s}</small></div>${c.includes('wide') ? ic('chev') : ''}</div>`;
 const hap = t => { try { t ? tg.HapticFeedback.notificationOccurred(t) : tg.HapticFeedback.impactOccurred('light'); } catch (e) {} };
 let tt; function toast(m) { const e = $('toast'); e.textContent = m; e.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => e.classList.remove('on'), 2200); }
-document.addEventListener('click', e => { if (e.target.closest('.tile,.btn,.opt,.chk')) hap(); });
+document.addEventListener('click', e => { if (e.target.closest('.tile,.btn,.opt,.chk,#tabs button')) hap(); });
 
 // навигация: родительский экран для кнопки «Назад»
-const P = {'screen-metrics-menu':'screen-main','screen-sales':'screen-metrics-menu','screen-week':'screen-metrics-menu','screen-efficiency':'screen-metrics-menu','screen-eff-detail':'screen-efficiency','screen-plan':'screen-main','screen-admin':'screen-main','screen-day':'screen-admin','screen-tasks':'screen-admin','screen-shift':'screen-admin','screen-training':'screen-main','screen-card-list':'screen-training','screen-card-view':'screen-card-list','screen-quiz':'screen-training','screen-leaderboard':'screen-training','screen-stock':'screen-main','screen-history':'screen-stock'};
+const P = {'screen-metrics-menu':'screen-main','screen-sales':'screen-metrics-menu','screen-week':'screen-metrics-menu','screen-efficiency':'screen-metrics-menu','screen-eff-detail':'screen-efficiency','screen-plan':'screen-metrics-menu','screen-admin':'screen-main','screen-day':'screen-admin','screen-tasks':'screen-admin','screen-shift':'screen-admin','screen-training':'screen-main','screen-card-list':'screen-training','screen-card-view':'screen-card-list','screen-quiz':'screen-training','screen-leaderboard':'screen-training','screen-stock':'screen-main','screen-history':'screen-stock'};
+const ROOTS = ['screen-main','screen-metrics-menu','screen-training','screen-stock','screen-admin'];
+const root = id => { while (!ROOTS.includes(id)) id = P[id] || 'screen-main'; return id; };
+const TABS = [['screen-main','home','Главная'],['screen-metrics-menu','chart','Показатели'],['screen-training','cap','Обучение'],['screen-stock','box','Склад']];
 let cur = 'screen-main';
+function renderTabs() {
+  $('tabs').innerHTML = TABS.concat(isAdmin ? [['screen-admin','sliders','Админ']] : []).map(t => `<button data-s="${t[0]}" onclick="showScreen('${t[0]}')">${ic(t[1])}${t[2]}</button>`).join('');
+  showScreen(cur);
+}
+
+// личные продажи: ищем сотрудника в списке «Эффективность» по подписи
+const ME = { name: null, list: null };
+function findMe() {
+  if (!ME.name || !ME.list) return;
+  const n = s => String(s).toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const me = n(ME.name), first = me.split(' ')[0];
+  let c = ME.list.filter(x => n(x.short) === me);
+  if (!c.length && !ME.exact) c = ME.list.filter(x => { const t = n(x.short); return t.includes(me) || me.includes(t); });
+  if (!c.length && !ME.exact) c = ME.list.filter(x => n(x.short).split(' ')[0] === first);
+  if (c.length !== 1) return;
+  gs('apiGetStaffDetails', [c[0].index], p => {
+    const f = num(p.factSales), pl = num(p.planSales), pct = pl > 0 && !isNaN(f) ? Math.min(100, f / pl * 100) : 0;
+    $('me').innerHTML = `<div class="mu">Мои продажи</div><div class="big">${p.factSales} ₽</div><div class="mu">План ${p.planSales} ₽, выполнено ${p.completion}</div><div class="bar"><i style="width:${pct}%"></i></div>`;
+    $('me').style.display = 'block';
+  });
+}
 function showScreen(id) {
   cur = id;
   document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
-  try { id === 'screen-main' ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {}
+  try { ROOTS.includes(id) ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {}
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.s === root(id)));
   scrollTo(0, 0);
 }
 function back() { showScreen(P[cur] || 'screen-main'); }
 try { tg.BackButton.onClick(back); } catch (e) {}
-document.querySelectorAll('.screen:not(#screen-main)').forEach(s => s.insertAdjacentHTML('afterbegin', `<button class="back" onclick="back()">${ic('chev')} Назад</button>`));
+document.querySelectorAll('.screen:not(#screen-main)').forEach(s => ROOTS.includes(s.id) || s.insertAdjacentHTML('afterbegin', `<button class="back" onclick="back()">${ic('chev')} Назад</button>`));
+renderTabs();
 
 // меню
-$('menu-main').innerHTML =
-  tile('chart', 'Показатели', 'Месяц, неделя, команда', "showScreen('screen-metrics-menu')") +
-  tile('target', 'План на день', 'Цели по продажам', "showScreen('screen-plan')") +
-  tile('cap', 'Обучение', 'Карточки и квиз', "showScreen('screen-training')") +
-  tile('box', 'Склад', 'Артикулы и ячейки', "showScreen('screen-stock')");
-$('adm-main').innerHTML = tile('sliders', 'Админ-панель', 'Задачи, смена, рутина', "showScreen('screen-admin')", 'wide adm');
 $('menu-metrics').innerHTML =
   tile('cal', 'За месяц', 'Итоги и метрики', "loadMetrics('month')") +
   tile('clock', 'За неделю', 'План и отклонения', "loadMetrics('week')") +
-  tile('users', 'Эффективность сотрудников', 'Продажи и выполнение плана', "showScreen('screen-efficiency')", 'wide');
+  tile('users', 'Эффективность сотрудников', 'Продажи и выполнение плана', "showScreen('screen-efficiency')", 'wide') +
+  tile('target', 'План на день', 'Цели по продажам', "showScreen('screen-plan')", 'wide');
 $('menu-admin').innerHTML =
   tile('list', 'Задачи', 'Для команды', 'loadTasks()') +
   tile('moon', 'Смена', 'Что передать', 'loadShift()') +
@@ -217,7 +243,8 @@ addEventListener('DOMContentLoaded', () => {
   gs('apiGetUserContext', [userId], c => {
     isAdmin = c.isAdmin;
     $('user-greeting').textContent = c.name;
-    if (isAdmin) { $('adm-main').style.display = 'block'; $('admin-stock-block').style.display = 'block'; }
+    if (isAdmin) $('admin-stock-block').style.display = 'block';
+    renderTabs(); if (!c.noSales) { ME.name = c.label || c.name; ME.exact = !!c.label; findMe(); }
   });
 
   gs('apiGetDashboardData', [userId], d => {
@@ -227,7 +254,7 @@ addEventListener('DOMContentLoaded', () => {
     MP = m; renderMonth();
     const f = num(m.factSales), p = num(m.planSales);
     if (p > 0 && !isNaN(f)) {
-      $('kpi').innerHTML = `<div class="mu">Продажи за ${m.month}</div><div class="big">${m.factSales} ₽</div><div class="mu">План ${m.planSales} ₽, выполнено ${Math.round(f / p * 100)}%</div><div class="bar"><i style="width:${Math.min(100, f / p * 100)}%"></i></div>`;
+      $('kpi').innerHTML = `<div class="mu">Магазин, продажи за ${m.month}</div><div class="big">${m.factSales} ₽</div><div class="mu">План ${m.planSales} ₽, выполнено ${Math.round(f / p * 100)}%</div><div class="bar"><i style="width:${Math.min(100, f / p * 100)}%"></i></div>`;
       $('kpi').style.display = 'block';
     }
   });
@@ -242,6 +269,7 @@ addEventListener('DOMContentLoaded', () => {
     if (!d.date) return;
     const li = a => a.map(t => `<div class="row" style="padding:8px 0;border:0"><span style="color:var(--tx)">${t}</span></div>`).join('');
     $('day-card').innerHTML = `<b>${d.date}</b><div class="lab">Рутина</div>${li(d.routine)}<div class="lab">Собрание</div>${li(d.meeting)}`;
+    if (d.meeting && d.meeting.length) { $('meeting').innerHTML = `<div class="lab" style="padding-top:0">Собрание, ${d.date}</div>${li(d.meeting)}`; $('meeting').style.display = 'block'; }
   });
 
   loadEfficiencyList();
@@ -261,65 +289,24 @@ function renderMonth() {
   $('metrics-card').innerHTML = h + row('UPT', m.upt);
 }
 
-
 function loadMetrics(type) {
   if (type === 'month') return showScreen('screen-sales');
-
-  showScreen('screen-week');
-  $('week-card').innerHTML = '';
-
+  showScreen('screen-week'); $('week-card').innerHTML = '';
   gs('apiGetWeekData', [], w => {
-    if (w.error) {
-      $('week-card').innerHTML = `<p class="empty">${w.error}</p>`;
-      return;
-    }
-
-    const f = num(w.factSales);
-    const p = num(w.planWeek);
-    const pct = p > 0 && !isNaN(f) ? f / p * 100 : null;
-
-    const dev = (a, b) => {
-      a = num(a);
-      b = num(b);
-      if (isNaN(a) || !(b > 0)) return '';
-      const d = Math.round(a / b * 100 - 100);
-      return dv((d > 0 ? '+' : '') + d + '%');
-    };
-
-    let h = `<div class="lab">${w.label}</div>`
-      + row('План продаж', w.planWeek + ' ₽')
-      + row('Факт продаж', w.factSales + ' ₽');
-
-    if (pct !== null) {
-      h += `
-        <div class="row" style="border:0;padding-bottom:6px">
-          <span>Выполнение плана</span>
-          <b>${Math.round(pct)}%</b>
-        </div>
-        <div class="bar" style="margin:0 0 4px">
-          <i style="width:${Math.min(100, Math.max(0, pct))}%"></i>
-        </div>
-        <div style="border-bottom:1px solid var(--line);height:10px"></div>
-      `;
-    }
-
-    h += row('SPV, план', w.planSpv + ' ₽')
-      + row('SPV, факт', w.factSpv, dev(w.factSpv, w.planSpv))
-      + row('CR, план', w.planCr)
-      + row('CR, факт', w.factCr, dev(w.factCr, w.planCr))
-      + row('ATV, план', w.planAtv + ' ₽')
-      + row('ATV, факт', w.factAtv + ' ₽', dev(w.factAtv, w.planAtv))
-      + row('UPT, план', w.planUpt)
-      + row('UPT, факт', w.factUpt, dev(w.factUpt, w.planUpt));
-
-    $('week-card').innerHTML = h;
+    if (w.error) { $('week-card').innerHTML = `<p class="empty">${w.error}</p>`; return; }
+    $('week-card').innerHTML = `<div class="lab">${w.label}</div>` + row('План на неделю', w.planWeek + ' ₽') + row('Факт', w.factSales + ' ₽') +
+      `<div class="prog">${w.progress}</div>` +
+      row('SPV, план', w.planSpv + ' ₽') + row('SPV, факт', w.factSpv + ' ₽', dv(w.spvDeviation)) +
+      row('CR, план', w.planCr) + row('CR, факт', w.factCr, dv(w.crDeviation)) +
+      row('ATV, план', w.planAtv + ' ₽') + row('ATV, факт', w.factAtv + ' ₽', dv(w.atvDeviation)) +
+      row('UPT, план', w.planUpt) + row('UPT, факт', w.factUpt, dv(w.uptDeviation));
   });
 }
-
 
 function loadEfficiencyList() {
   gs('apiGetStaffList', [], list => {
     $('eff-list').innerHTML = list.map(s => `<button class="btn ghost" onclick="loadEffDetail(${s.index})">${s.short}</button>`).join('');
+    ME.list = list; findMe();
   });
 }
 

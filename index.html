@@ -529,13 +529,57 @@ function showCardTopics(title, topics) {
 }
 
 function openCard(index) {
-  const t = currentCards[index]; $('card-view-title').textContent = t.topic;
+  const t = currentCards[index];
+  $('card-view-title').textContent = t.topic;
+
   let h = '', s = '';
+
   t.items.forEach(i => {
-    if (i.title || i.desc) h += `<div class="tcard">${i.title ? `<b>${i.title}</b>` : ''}${i.desc ? `<div>${i.desc}</div>` : ''}</div>`;
+    if (i.title || i.desc) {
+      h += `<div class="tcard">
+        ${i.title ? `<b>${i.title}</b>` : ''}
+        ${i.desc ? `<div>${i.desc}</div>` : ''}
+      </div>`;
+    }
+
     if (i.summary) s = i.summary;
   });
-  $('card-view-container').innerHTML = h + (s ? `<div class="sum">${s}</div>` : '');
+
+  const container = $('card-view-container');
+
+  container.innerHTML =
+    h + (s ? `<div class="sum">${s}</div>` : '');
+
+  // Фотография модели
+  if (cardCategory === 'Продукт') {
+    const img = document.createElement('img');
+
+    const brand = encodeURIComponent(t.brand);
+    const name = encodeURIComponent(
+      t.topic.replace(/[\\/:*?"<>|]/g, '_')
+    );
+
+    img.src = `images/models/${brand}/${name}.webp`;
+    img.alt = t.topic;
+
+    img.style.cssText = `
+      width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      border-radius: 16px;
+      margin-bottom: 12px;
+      display: none;
+    `;
+
+    img.onload = () => {
+      img.style.display = 'block';
+    };
+
+    img.onerror = () => img.remove();
+
+    container.prepend(img);
+  }
+
   showScreen('screen-card-view');
 }
 

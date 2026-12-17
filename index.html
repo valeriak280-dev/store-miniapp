@@ -18,7 +18,7 @@ h2{font-size:28px;font-weight:800;letter-spacing:-.03em;margin:6px 0 16px}
 .back{display:inline-flex;align-items:center;gap:2px;background:none;border:0;color:var(--mu);font-size:15px;padding:6px 0;margin-bottom:4px;cursor:pointer}
 .back .i{transform:rotate(180deg);width:18px;height:18px}
 .nat .back{display:none}
-.hero{margin:0 -16px 12px;min-height:170px;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--top) + 20px) 20px 14px;background:linear-gradient(180deg,rgba(12,10,11,0) 35%,var(--bg) 100%),url(hero-ny.jpg) center top/cover,#3a0a10}
+.hero{margin:0 -16px 12px;min-height:170px;display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--top) + 20px) 20px 14px;background:linear-gradient(180deg,rgba(12,10,11,0) 35%,var(--bg) 100%),url(hero.jpg) center top/cover,#3a0a10}
 .hero small{color:rgba(255,255,255,.8);font-size:14px}
 .hero h1{font-size:32px;font-weight:800;letter-spacing:-.03em;margin:2px 0 0}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:20px;padding:6px 16px;margin-bottom:12px}
@@ -73,11 +73,6 @@ input:focus{border-color:var(--ac)}
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:rgba(23,20,22,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px))}
 #tabs button{flex:1;background:none;border:0;color:var(--mu);font-size:11px;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
 #tabs button.on{color:var(--ac)}
-.grid .empty{grid-column:span 2}
-.topic{justify-content:flex-start;text-align:left;font-size:15px;line-height:1.25;padding:14px;min-height:64px;word-break:break-word}
-.chips{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
-.chips b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
-.chips small{color:var(--mu);font-size:12px}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:11;transform:translateX(-50%);background:var(--s2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 </style>
@@ -103,7 +98,6 @@ input:focus{border-color:var(--ac)}
 <div id="screen-main" class="screen on">
   <div class="hero"><small id="hello"></small><h1 id="user-greeting">Ared Riga</h1></div>
   <div class="card kpi" id="kpi" style="display:none"></div>
-  <div class="card pad" id="plan-home" style="display:none"></div>
   <div class="card kpi" id="me" style="display:none"></div>
   <div class="card pad" id="meeting" style="display:none"></div>
 </div>
@@ -131,7 +125,18 @@ input:focus{border-color:var(--ac)}
   <button class="btn" onclick="startQuiz()">Пройти квиз</button>
   <button class="btn ghost" onclick="loadLeaderboard()">Таблица лидеров</button></div>
 
-<div id="screen-card-list" class="screen"><h2 id="card-list-title">Темы</h2><div class="grid" id="card-list-container"></div></div>
+
+<div id="screen-card-brands" class="screen">
+  <h2 id="card-brands-title">Бренды</h2>
+  <div id="card-brands-container"></div>
+</div>
+
+<div id="screen-card-directions" class="screen">
+  <h2 id="card-directions-title">Направления</h2>
+  <div id="card-directions-container"></div>
+</div>
+
+<div id="screen-card-list" class="screen"><h2 id="card-list-title">Темы</h2><div id="card-list-container"></div></div>
 <div id="screen-card-view" class="screen"><h2 id="card-view-title">Тема</h2><div id="card-view-container"></div></div>
 
 <div id="screen-quiz" class="screen"><h2 id="quiz-title">Вопрос</h2>
@@ -174,30 +179,14 @@ let isAdmin = false, currentCards = [];
 
 // все обращения к серверу идут через одну функцию
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwZ8kcaeb8Mnb73aEuj9okwxvB8i1upwSEqwTW7Xm6SZvXa1GyjZEChED5QUzzNEgsi/exec';
-// кеш на телефоне: сначала показываем сохранённое, затем обновляем с сервера
-const CACHEABLE = ['apiGetUserContext','apiGetDashboardData','apiGetPlan','apiGetDay','apiGetStaffList','apiGetStaffDetails','apiGetWeekData','apiGetCards','apiGetLeaderboard'];
-const DROP = { apiSubmitQuizAnswer: ['apiGetDashboardData', 'apiGetLeaderboard'] }; // что сбросить после действия
-const ckey = (name, args) => `ared1:${userId}:${name}:${JSON.stringify(args)}`;
-const cget = k => { try { const v = JSON.parse(localStorage.getItem(k)); return v && Date.now() - v.t < 864e5 ? v.d : undefined; } catch (e) {} };
-const cset = (k, d) => { try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch (e) {} };
-const cdrop = name => { try { Object.keys(localStorage).filter(k => k.startsWith(`ared1:${userId}:${name}:`)).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
-const inflight = {};
-const gs = (name, args, cb) => {
-  const cache = CACHEABLE.includes(name), key = ckey(name, args);
-  if (cache) { const c = cget(key); if (c !== undefined) cb(c); }
-  if (inflight[key]) { inflight[key].push(cb); return; }   // такой же запрос уже идёт
-  inflight[key] = [cb];
-  fetch(GAS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: name, args, initData: tg.initData })
-  }).then(r => r.json()).then(r => {
-    if (r.error) throw new Error(r.error);
-    if (cache) cset(key, r.data); else (DROP[name] || []).forEach(cdrop);
-    const cbs = inflight[key]; delete inflight[key];
-    cbs.forEach(f => f(r.data));
-  }).catch(e => { delete inflight[key]; console.warn(name, e); toast('Не удалось загрузить данные'); });
-};
+const gs = (name, args, cb) => fetch(GAS_URL, {
+  method: 'POST',
+  headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+  body: JSON.stringify({ action: name, args, initData: tg.initData })
+}).then(r => r.json()).then(r => {
+  if (r.error) throw new Error(r.error);
+  cb(r.data);
+}).catch(e => { console.warn(name, e); toast('Не удалось загрузить данные'); });
 const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const row = (l, v, x = '') => `<div class="row"><span>${l}</span><b>${v}${x}</b></div>`;
 const dv = s => ` <small>${s}</small>`;
@@ -209,6 +198,9 @@ document.addEventListener('click', e => { if (e.target.closest('.tile,.btn,.opt,
 
 // навигация: родительский экран для кнопки «Назад»
 const P = {'screen-metrics-menu':'screen-main','screen-sales':'screen-metrics-menu','screen-week':'screen-metrics-menu','screen-efficiency':'screen-metrics-menu','screen-eff-detail':'screen-efficiency','screen-plan':'screen-metrics-menu','screen-admin':'screen-main','screen-day':'screen-admin','screen-tasks':'screen-admin','screen-shift':'screen-admin','screen-training':'screen-main','screen-card-list':'screen-training','screen-card-view':'screen-card-list','screen-quiz':'screen-training','screen-leaderboard':'screen-training','screen-stock':'screen-main','screen-history':'screen-stock'};
+// Навигация подменю обучения
+P['screen-card-brands'] = 'screen-training';
+P['screen-card-directions'] = 'screen-card-brands';
 const ROOTS = ['screen-main','screen-metrics-menu','screen-training','screen-stock','screen-admin'];
 const root = id => { while (!ROOTS.includes(id)) id = P[id] || 'screen-main'; return id; };
 const TABS = [['screen-main','home','Главная'],['screen-metrics-menu','chart','Показатели'],['screen-training','cap','Обучение'],['screen-stock','box','Склад']];
@@ -265,7 +257,7 @@ addEventListener('DOMContentLoaded', () => {
   gs('apiGetUserContext', [userId], c => {
     isAdmin = c.isAdmin;
     $('user-greeting').textContent = c.name;
-    $('admin-stock-block').style.display = isAdmin ? 'block' : 'none';
+    if (isAdmin) $('admin-stock-block').style.display = 'block';
     renderTabs(); if (!c.noSales) { ME.name = c.label || c.name; ME.exact = !!c.label; findMe(); }
   });
 
@@ -285,8 +277,6 @@ addEventListener('DOMContentLoaded', () => {
     if (!p.planSales) return;
     $('plan-card').innerHTML = row('План продаж', p.planSales + ' ₽') + row('SPV', p.spv + ' ₽') + row('CR', p.conversion) + row('ATV', p.avgCheck + ' ₽');
     PL = p; renderMonth();
-    $('plan-home').innerHTML = `<div class="lab" style="padding-top:0">План на день</div><div class="chips"><div><b>${p.planSales} ₽</b><small>продажи</small></div><div><b>${p.spv} ₽</b><small>SPV</small></div><div><b>${p.conversion}</b><small>CR</small></div></div>`;
-    $('plan-home').style.display = 'block';
   });
 
   gs('apiGetDay', [], d => {
@@ -373,15 +363,121 @@ function addShiftTask() {
 }
 
 // обучение
-function loadCards(cat) {
-  $('card-list-title').textContent = cat === 'Продукт' ? 'Модели' : 'Технологии';
-  $('card-list-container').innerHTML = '<p class="empty">Загрузка…</p>';
-  showScreen('screen-card-list');
-  gs('apiGetCards', [cat], topics => {
-    currentCards = topics;
-    $('card-list-container').innerHTML = topics.length ? topics.map((t, i) => `<button class="btn ghost topic" onclick="openCard(${i})">${t.topic}</button>`).join('') : '<p class="empty">Карточек пока нет</p>';
+
+let cardCatalog = [];
+let cardCategory = '';
+let cardBrandTopics = [];
+let cardRequest = 0;
+
+
+function renderCardMenu(containerId, labels, onSelect) {
+  const container = $(containerId);
+  container.innerHTML = '';
+
+  // Сетка для брендов и направлений
+  const isGrid = [
+    'card-brands-container',
+    'card-directions-container'
+  ].includes(containerId);
+
+  container.classList.toggle('grid', isGrid);
+
+  if (!labels.length) {
+    container.innerHTML =
+      '<p class="empty">Карточек пока нет</p>';
+    return;
+  }
+
+  labels.forEach((label, index) => {
+    const button = document.createElement('button');
+
+    button.className = isGrid
+      ? 'btn ghost'
+      : 'btn ghost left';
+
+    button.textContent = label;
+
+    // Стрелки только в списке карточек
+    if (!isGrid) {
+      button.insertAdjacentHTML('beforeend', ic('chev'));
+    }
+
+    button.onclick = () => onSelect(index);
+    container.appendChild(button);
   });
 }
+
+
+function loadCards(cat) {
+  cardCategory = cat;
+  const request = ++cardRequest;
+
+  $('card-brands-title').textContent =
+    cat === 'Продукт' ? 'Модели' : 'Технологии';
+
+  $('card-brands-container').innerHTML =
+    '<p class="empty">Загрузка…</p>';
+
+  showScreen('screen-card-brands');
+
+  gs('apiGetCards', [cat], data => {
+    if (request !== cardRequest) return;
+
+    cardCatalog = data.topics || [];
+    const brands = data.brands || [];
+
+    renderCardMenu('card-brands-container', brands, index => {
+      openCardBrand(brands[index]);
+    });
+  });
+}
+
+function openCardBrand(brand) {
+  cardBrandTopics = cardCatalog.filter(t => t.brand === brand);
+
+  if (cardCategory === 'Технология') {
+    P['screen-card-list'] = 'screen-card-brands';
+    showCardTopics(brand, cardBrandTopics);
+    return;
+  }
+
+  $('card-directions-title').textContent = brand;
+
+  const directions = [...new Set([
+    'RTF',
+    'Lifestyle',
+    ...cardBrandTopics.map(t => t.direction).filter(Boolean)
+  ])];
+
+  renderCardMenu('card-directions-container', directions, index => {
+    openCardDirection(directions[index]);
+  });
+
+  showScreen('screen-card-directions');
+}
+
+function openCardDirection(direction) {
+  P['screen-card-list'] = 'screen-card-directions';
+
+  showCardTopics(direction,
+    cardBrandTopics.filter(t => t.direction === direction)
+  );
+}
+
+function showCardTopics(title, topics) {
+  currentCards = topics;
+
+  $('card-list-title').textContent = title;
+
+  renderCardMenu(
+    'card-list-container',
+    topics.map(t => t.topic),
+    index => openCard(index)
+  );
+
+  showScreen('screen-card-list');
+}
+
 function openCard(index) {
   const t = currentCards[index]; $('card-view-title').textContent = t.topic;
   let h = '', s = '';

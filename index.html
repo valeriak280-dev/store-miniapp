@@ -75,6 +75,9 @@ input:focus{border-color:var(--ac)}
 #tabs button.on{color:var(--ac)}
 .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));z-index:11;transform:translateX(-50%);background:var(--s2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
+#screen-card-view {
+  touch-action: pan-y;
+}
 </style>
 </head>
 <body>
@@ -274,7 +277,7 @@ addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  gs('apiGetPlan', [], p => {
+gs('apiGetPlan', [], p => {
   if (!p.planSales) return;
 
   const content =
@@ -528,7 +531,11 @@ function showCardTopics(title, topics) {
   showScreen('screen-card-list');
 }
 
+let openedCardIndex = -1;
+
 function openCard(index) {
+  if (!currentCards[index]) return;
+openedCardIndex = index;
   const t = currentCards[index];
   $('card-view-title').textContent = t.topic;
 
@@ -582,6 +589,49 @@ img.style.cssText = `
 
   showScreen('screen-card-view');
 }
+
+const swipeScreen = $('screen-card-view');
+
+let swipeStartX = 0;
+let swipeStartY = 0;
+let swipeActive = false;
+
+swipeScreen.addEventListener('touchstart', e => {
+  swipeActive = e.touches.length === 1;
+
+  if (!swipeActive) return;
+
+  swipeStartX = e.touches[0].clientX;
+  swipeStartY = e.touches[0].clientY;
+
+  // Не мешаем системным жестам у краёв экрана
+  if (swipeStartX < 20 ||
+      swipeStartX > window.innerWidth - 20) {
+    swipeActive = false;
+  }
+}, { passive: true });
+
+swipeScreen.addEventListener('touchend', e => {
+  if (!swipeActive) return;
+  swipeActive = false;
+
+  const dx = e.changedTouches[0].clientX - swipeStartX;
+  const dy = e.changedTouches[0].clientY - swipeStartY;
+
+  // Отличаем горизонтальный свайп от прокрутки текста
+  if (Math.abs(dx) < 60 ||
+      Math.abs(dx) < Math.abs(dy) * 1.5) return;
+
+  if (dx < 0 && openedCardIndex < currentCards.length - 1) {
+    openCard(openedCardIndex + 1);
+  } else if (dx > 0 && openedCardIndex > 0) {
+    openCard(openedCardIndex - 1);
+  }
+}, { passive: true });
+
+swipeScreen.addEventListener('touchcancel', () => {
+  swipeActive = false;
+});
 
 // квиз
 let quizQuestions = [], qi = 0, selected = null;

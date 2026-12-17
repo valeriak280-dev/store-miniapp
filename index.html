@@ -98,8 +98,8 @@ input:focus{border-color:var(--ac)}
 <div id="screen-main" class="screen on">
   <div class="hero"><small id="hello"></small><h1 id="user-greeting">Ared Riga</h1></div>
   <div class="card kpi" id="kpi" style="display:none"></div>
-  <div class="card pad" id="plan-home" style="display:none"></div>
   <div class="card kpi" id="me" style="display:none"></div>
+  <div class="card pad" id="home-plan" style="display:none"></div>
   <div class="card pad" id="meeting" style="display:none"></div>
 </div>
 
@@ -275,10 +275,27 @@ addEventListener('DOMContentLoaded', () => {
   });
 
   gs('apiGetPlan', [], p => {
-    if (!p.planSales) return;
-    $('plan-card').innerHTML = row('План продаж', p.planSales + ' ₽') + row('SPV', p.spv + ' ₽') + row('CR', p.conversion) + row('ATV', p.avgCheck + ' ₽');
-    PL = p; renderMonth();
-  });
+  if (!p.planSales) return;
+
+  const content =
+    row('План продаж', p.planSales + ' ₽') +
+    row('SPV', p.spv + ' ₽') +
+    row('CR', p.conversion) +
+    row('ATV', p.avgCheck + ' ₽');
+
+  // План в разделе показателей
+  $('plan-card').innerHTML = content;
+
+  // План на главном экране
+  $('home-plan').innerHTML =
+    `<b style="font-size:17px">План на день</b>` +
+    content;
+
+  $('home-plan').style.display = 'block';
+
+  PL = p;
+  renderMonth();
+});
 
   gs('apiGetDay', [], d => {
     if (!d.date) return;

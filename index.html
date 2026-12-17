@@ -562,14 +562,14 @@ function openCard(index) {
     img.src = `images/models/${brand}/${name}.webp`;
     img.alt = t.topic;
 
-    img.style.cssText = `
-      width: 100%;
-      max-height: 280px;
-      object-fit: contain;
-      border-radius: 16px;
-      margin-bottom: 12px;
-      display: none;
-    `;
+img.style.cssText = `
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: 16px;
+  margin-bottom: 12px;
+  display: none;
+`;
 
     img.onload = () => {
       img.style.display = 'block';

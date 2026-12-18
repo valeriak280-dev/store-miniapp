@@ -573,22 +573,28 @@ function openCard(index) {
 
     img.style.cssText = `
       width: 100%;
-      aspect-ratio: 16 / 9;
+      max-height: 280px;
       object-fit: contain;
       border-radius: 16px;
       margin-bottom: 12px;
-      display: block;
+      display: none;
     `;
 
-img.onerror = () => {
-  alert('Не удалось загрузить фото:\n' + img.src);
-  img.remove();
-};
+    // Показываем фотографию после загрузки
+    img.onload = () => {
+      img.style.display = 'block';
+    };
+
+    // Если фотография не загрузилась, убираем её без сообщения
+    img.onerror = () => {
+      img.remove();
+    };
 
     img.src = `images/models/${brand}/${name}.webp`;
 
     container.prepend(img);
   }
+
 
   showScreen('screen-card-view');
 }

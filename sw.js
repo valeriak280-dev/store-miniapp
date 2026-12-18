@@ -1,6 +1,6 @@
 
 const CACHE_PREFIX = 'ared-riga-model-images-';
-const CACHE_NAME = CACHE_PREFIX + 'v1';
+const CACHE_NAME = CACHE_PREFIX + 'v2';
 
 // Активация Service Worker
 self.addEventListener('install', event => {

@@ -580,27 +580,23 @@ function openCard(index) {
       display: none;
     `;
 
-        const base = `images/models/${brand}/${name}.webp`;
-    let tries = 0;
+const base = `images/models/${brand}/${name}.webp`;
+const t0 = Date.now();
+let tries = 0;
 
-    // Показываем фотографию после загрузки
-    img.onload = () => {
-      img.style.display = 'block';
-    };
-
-    // При ошибке пробуем ещё 2 раза, потом убираем фото
-    img.onerror = () => {
-      if (tries++ < 2) {
-        setTimeout(() => {
-          img.src = `${base}?r=${tries}`;
-        }, 600 * tries);
-      } else {
-        console.warn('Нет фото:', base);
-        img.remove();
-      }
-    };
-
-    img.src = base;
+img.onload = () => {
+  img.style.display = 'block';
+  toast(`v2: фото ${img.naturalWidth}×${img.naturalHeight}, ${Date.now() - t0} мс`);
+};
+img.onerror = () => {
+  if (tries++ < 2) {
+    setTimeout(() => { img.src = `${base}?r=${tries}`; }, 600 * tries);
+  } else {
+    toast('v2: нет фото ' + base);
+    img.remove();
+  }
+};
+img.src = base;
 
     container.prepend(img);
   }

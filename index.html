@@ -592,7 +592,9 @@ img.onerror = () => {
   if (tries++ < 2) {
     setTimeout(() => { img.src = `${base}?r=${tries}`; }, 600 * tries);
   } else {
-    toast('v2: нет фото ' + base);
+    fetch(base, { cache: 'no-store' })
+      .then(r => tg.showAlert(`v3: ${base}\nHTTP ${r.status}, ${r.headers.get('content-type')}`))
+      .catch(e => tg.showAlert(`v3: ${base}\nОшибка сети: ${e.message}`));
     img.remove();
   }
 };

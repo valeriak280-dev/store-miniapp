@@ -535,11 +535,14 @@ let openedCardIndex = -1;
 
 function openCard(index) {
   if (!currentCards[index]) return;
-openedCardIndex = index;
+
+  openedCardIndex = index;
+
   const t = currentCards[index];
   $('card-view-title').textContent = t.topic;
 
-  let h = '', s = '';
+  let h = '';
+  let s = '';
 
   t.items.forEach(i => {
     if (i.title || i.desc) {
@@ -566,23 +569,23 @@ openedCardIndex = index;
       t.topic.replace(/[\\/:*?"<>|]/g, '_')
     );
 
-    img.src = `images/models/${brand}/${name}.webp`;
     img.alt = t.topic;
 
-img.style.cssText = `
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
-  border-radius: 16px;
-  margin-bottom: 12px;
-  display: none;
-`;
+    img.style.cssText = `
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      border-radius: 16px;
+      margin-bottom: 12px;
+      display: block;
+    `;
 
-    img.onload = () => {
-      img.style.display = 'block';
+    img.onerror = () => {
+      console.warn('Не удалось загрузить фотографию:', img.src);
+      img.remove();
     };
 
-    img.onerror = () => img.remove();
+    img.src = `images/models/${brand}/${name}.webp`;
 
     container.prepend(img);
   }

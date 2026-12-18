@@ -1,71 +1,80 @@
-
 const CACHE_PREFIX = 'ared-riga-model-images-';
-const CACHE_NAME = CACHE_PREFIX + 'v2';
+const CACHE_NAME = CACHE_PREFIX + 'v3';
 
-// Активация Service Worker
+// Установка
 self.addEventListener('install', event => {
   event.waitUntil(self.skipWaiting());
 });
 
-// Удаление устаревших версий кэша
+// Активация и очистка старого кэша
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
-    const keys = await caches.keys();
+    try {
+      const keys = await caches.keys();
 
-    await Promise.all(
-      keys.filter(key =>
-        key.startsWith(CACHE_PREFIX) &&
-        key !== CACHE_NAME
-      ).map(key => caches.delete(key))
-    );
+      await Promise.all(
+        keys
+          .filter(key =>
+            key.startsWith(CACHE_PREFIX) &&
+            key !== CACHE_NAME
+          )
+          .map(key => caches.delete(key))
+      );
+    } catch (err) {
+      console.warn('Ошибка очистки кэша:', err);
+    }
 
     await self.clients.claim();
   })());
 });
 
-// Загрузка изображений
+// Кэширование фотографий моделей
 self.addEventListener('fetch', event => {
   const request = event.request;
-  const imagesPath = new URL(
-    'images/models/',
-    self.registration.scope
-  ).href;
+  const url = new URL(request.url);
 
-  // Кэшируем только фотографии моделей
   if (
     request.method !== 'GET' ||
-    !request.url.startsWith(imagesPath)
+    url.origin !== self.location.origin ||
+    !url.pathname.includes('/images/models/') ||
+    request.destination !== 'image'
   ) return;
 
-  event.respondWith((async () => {
-    let cache;
-
-    try {
-      cache = await caches.open(CACHE_NAME);
-
-      const cached = await cache.match(request);
-
-      if (cached) return cached;
-    } catch (e) {
-      console.warn('Ошибка чтения кэша:', e);
-    }
-
-    const response = await fetch(request);
-
-    // Сохраняем только успешно загруженные изображения
-    if (
-      cache &&
-      response.ok &&
-      (response.headers.get('Content-Type') || '')
-        .startsWith('image/')
-    ) {
-      try {
-        await cache.put(request, response.clone());
-      } catch (e) {
-        console.warn('Ошибка сохранения:', e);
-      }
-    }
-
-    return response;
-  })());
+  event.respondWith(loadImage(request));
 });
+
+async function loadImage(request) {
+  let cache = null;
+
+  // Проверяем наличие фотографии в кэше
+  try {
+    cache = await caches.open(CACHE_NAME);
+
+    const cached = await cache.match(request);
+
+    if (cached && cached.ok) {
+      return cached;
+    }
+  } catch (err) {
+    console.warn('Ошибка чтения кэша:', err);
+  }
+
+  // Загружаем фотографию напрямую
+  const response = await fetch(request);
+
+  // Сохраняем успешно загруженную фотографию
+  if (
+    cache &&
+    response.ok &&
+    (response.headers.get('Content-Type') || '')
+      .startsWith('image/')
+  ) {
+    try {
+      await cache.put(request, response.clone());
+    } catch (err) {
+      console.warn('Ошибка записи в кэш:', err);
+    }
+  }
+
+  return response;
+}

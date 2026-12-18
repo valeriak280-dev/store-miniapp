@@ -580,10 +580,10 @@ function openCard(index) {
       display: block;
     `;
 
-    img.onerror = () => {
-      console.warn('Не удалось загрузить фотографию:', img.src);
-      img.remove();
-    };
+img.onerror = () => {
+  alert('Не удалось загрузить фото:\n' + img.src);
+  img.remove();
+};
 
     img.src = `images/models/${brand}/${name}.webp`;
 

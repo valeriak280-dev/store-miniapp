@@ -702,6 +702,17 @@ function loadLeaderboard() {
     $('leaderboard-list').innerHTML = s.length ? s.map((x, i) => `<div class="row"><span style="color:var(--tx)"><span class="rk ${i < 3 ? 'top' : ''}">${i + 1}</span>${x.name}</span><b>${x.score}</b></div>`).join('') : '<p class="empty">Пока никто не набрал баллов</p>';
   });
 }
+  
+  // Кэширование фотографий моделей
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js')
+    .then(() => {
+      console.log('Кэширование подключено');
+    })
+    .catch(err => {
+      console.warn('Ошибка Service Worker:', err);
+    });
+}
 </script>
 </body>
 </html>

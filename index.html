@@ -566,8 +566,8 @@ function openCard(index) {
 
     const brand = encodeURIComponent(t.brand);
     const name = encodeURIComponent(
-      t.topic.replace(/[\\/:*?"<>|]/g, '_')
-    );
+      t.topic.trim().replace(/[\\/:*?"<>|]/g, '_')
+);
 
     img.alt = t.topic;
 
@@ -580,17 +580,27 @@ function openCard(index) {
       display: none;
     `;
 
+        const base = `images/models/${brand}/${name}.webp`;
+    let tries = 0;
+
     // Показываем фотографию после загрузки
     img.onload = () => {
       img.style.display = 'block';
     };
 
-    // Если фотография не загрузилась, убираем её без сообщения
+    // При ошибке пробуем ещё 2 раза, потом убираем фото
     img.onerror = () => {
-      img.remove();
+      if (tries++ < 2) {
+        setTimeout(() => {
+          img.src = `${base}?r=${tries}`;
+        }, 600 * tries);
+      } else {
+        console.warn('Нет фото:', base);
+        img.remove();
+      }
     };
 
-    img.src = `images/models/${brand}/${name}.webp`;
+    img.src = base;
 
     container.prepend(img);
   }

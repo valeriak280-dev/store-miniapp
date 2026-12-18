@@ -62,25 +62,9 @@ input:focus{border-color:var(--ac)}
 .tcard b{display:block;margin-bottom:4px}
 .tcard div{color:var(--mu);font-size:14px}
 .sum{padding:14px;border-radius:14px;background:var(--s2);color:var(--mu);text-align:center;font-style:italic}
-.card-description {
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--s1);
-  border: 1px solid var(--line);
-  margin-bottom: 12px;
-}
-
-.card-description .lab {
-  padding: 0 0 6px;
-  font-size: 12px;
-  letter-spacing: .04em;
-}
-
-.card-description-text {
-  color: var(--tx);
-  font-size: 14px;
-  line-height: 1.5;
-}
+.card-description{padding:14px;border-radius:14px;background:var(--s1);border:1px solid var(--line);margin-bottom:12px}
+.card-description .lab{padding:0 0 6px;font-size:12px;letter-spacing:.04em}
+.card-description-text{color:var(--tx);font-size:14px;line-height:1.5}
 .opt{padding:14px 16px;border-radius:14px;background:var(--s2);border:1.5px solid transparent;margin-bottom:8px;cursor:pointer}
 .opt.correct{border-color:var(--ok);background:rgba(56,196,124,.12)}
 .opt.wrong{border-color:var(--er);background:rgba(255,100,113,.12)}
@@ -250,6 +234,7 @@ function findMe() {
   });
 }
 function showScreen(id) {
+  if (cur === 'screen-card-view' && id !== cur && cancelModelPhoto) cancelModelPhoto();
   cur = id;
   document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
   try { ROOTS.includes(id) ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {}
@@ -550,19 +535,130 @@ function showCardTopics(title, topics) {
   showScreen('screen-card-list');
 }
 
+// Фото берём из того же репозитория. HEAD указывает на его основную ветку.
+const modelPhotoRoots = [
+  './',
+  'https://raw.githubusercontent.com/valeriak280-dev/store-miniapp/HEAD/'
+];
+const photoCache = new Map();
+let preferredPhotoRoot = 0;
+let cancelModelPhoto = null;
+
+function loadModelPhoto(container, url) {
+  const cached = photoCache.get(url);
+  if (cached) {
+    photoCache.delete(url);
+    photoCache.set(url, cached);
+    container.prepend(cached);
+    return;
+  }
+
+  const box = document.createElement('div');
+  box.style.cssText = 'width:100%;aspect-ratio:16/9;border-radius:16px;margin-bottom:12px;' +
+    'background:var(--s1);display:flex;align-items:center;justify-content:center;' +
+    'text-align:center;color:var(--mu);font-size:13px;overflow:hidden';
+  box.textContent = 'Фото загружается…';
+  container.prepend(box);
+
+  const first = preferredPhotoRoot;
+  const pending = new Set();
+  let backupTimer, retryTimer, deadline;
+  let backupStarted = false, retried = false, done = false;
+
+  function stop() {
+    done = true;
+    clearTimeout(backupTimer);
+    clearTimeout(retryTimer);
+    clearTimeout(deadline);
+    for (const img of pending) {
+      img.onload = img.onerror = null;
+      img.removeAttribute('src');
+    }
+    pending.clear();
+    if (cancelModelPhoto === stop) cancelModelPhoto = null;
+  }
+
+  function offerRetry() {
+    if (done) return;
+    stop();
+    if (!box.isConnected) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn ghost';
+    button.textContent = 'Загрузить фото ещё раз';
+    button.onclick = () => {
+      if (!button.isConnected) return;
+      button.remove();
+      loadModelPhoto(container, url);
+    };
+    box.replaceWith(button);
+  }
+
+  function startBackup() {
+    if (done || backupStarted) return;
+    backupStarted = true;
+    clearTimeout(backupTimer);
+    requestPhoto(1 - first);
+  }
+
+  function requestPhoto(source, retry = false) {
+    if (done || !box.isConnected) return;
+    const img = new Image();
+    pending.add(img);
+    img.referrerPolicy = 'no-referrer';
+    img.alt = $('card-view-title').textContent;
+    img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+
+    img.onload = () => {
+      if (done) return;
+      pending.delete(img);
+      img.onload = img.onerror = null;
+      stop();
+      if (!box.isConnected) return;
+      preferredPhotoRoot = source;
+      box.replaceChildren(img);
+      // Сохраняем только проверенные изображения, не более 12 последних.
+      photoCache.set(url, box);
+      if (photoCache.size > 12) photoCache.delete(photoCache.keys().next().value);
+    };
+
+    img.onerror = () => {
+      if (done) return;
+      pending.delete(img);
+      img.onload = img.onerror = null;
+      if (!backupStarted) return startBackup();
+      if (pending.size) return;
+      if (retried) return offerRetry();
+      retried = true;
+      retryTimer = setTimeout(() => requestPhoto(first, true), 600);
+    };
+
+    img.src = modelPhotoRoots[source] + url + (retry ? '?retry=1' : '');
+  }
+
+  // При задержке не обрываем первый запрос. Показываем первое готовое фото.
+  cancelModelPhoto = stop;
+  deadline = setTimeout(offerRetry, 15000);
+  backupTimer = setTimeout(startBackup, 900);
+  requestPhoto(first);
+}
+
 let openedCardIndex = -1;
 
 function openCard(index) {
-  const t = currentCards[index];
-  if (!t) return;
+  if (!currentCards[index]) return;
 
+  if (cancelModelPhoto) cancelModelPhoto();
+  openedCardIndex = index;
+
+  const t = currentCards[index];
   $('card-view-title').textContent = t.topic;
 
   let h = '';
   let description = '';
   let explanation = '';
 
-  (Array.isArray(t.items) ? t.items : []).forEach(i => {
+  t.items.forEach(i => {
     if (i.title || i.desc) {
       h += `<div class="tcard">
         ${i.title ? `<b>${i.title}</b>` : ''}
@@ -576,45 +672,28 @@ function openCard(index) {
 
   const container = $('card-view-container');
 
+  const cardText = value => String(value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
   container.innerHTML =
     (description
       ? `<div class="card-description">
           <div class="lab">ОПИСАНИЕ</div>
-          <div class="card-description-text">${description}</div>
+          <div class="card-description-text">${cardText(description)}</div>
         </div>`
       : '') +
     h +
-    (explanation ? `<div class="sum">${explanation}</div>` : '');
+    (explanation ? `<div class="sum">${cardText(explanation)}</div>` : '');
 
-  // Фотография модели — возвращаем первоначальный способ
+  // Фотография модели
   if (cardCategory === 'Продукт') {
-    const img = document.createElement('img');
-
-    const brand = encodeURIComponent(t.brand);
+    const brand = encodeURIComponent(String(t.brand).trim());
     const name = encodeURIComponent(
-      t.topic.replace(/[\\/:*?"<>|]/g, '_')
+      String(t.topic).trim().replace(/[\\/:*?"<>|]/g, '_')
     );
-
-    img.src = `images/models/${brand}/${name}.webp`;
-    img.alt = t.topic;
-
-    img.style.cssText = `
-      width: 100%;
-      max-height: 280px;
-      object-fit: contain;
-      border-radius: 16px;
-      margin-bottom: 12px;
-      display: none;
-    `;
-
-    img.onload = () => {
-      img.style.display = 'block';
-    };
-
-    img.onerror = () => img.remove();
-
-    container.prepend(img);
+    loadModelPhoto(container, `images/models/${brand}/${name}.webp`);
   }
+
 
   showScreen('screen-card-view');
 }

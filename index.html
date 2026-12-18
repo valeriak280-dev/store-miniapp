@@ -531,6 +531,59 @@ function showCardTopics(title, topics) {
   showScreen('screen-card-list');
 }
 
+// Загрузка фото модели через fetch: таймаут, повторы и статус прямо на карточке
+const photoCache = new Map();   // адрес фото -> blob-ссылка (на время сеанса)
+let photoAbort = null;
+
+async function loadModelPhoto(container, url) {
+  if (photoAbort) photoAbort.abort();   // предыдущая карточка больше не нужна
+
+  const box = document.createElement('div');
+  box.style.cssText = 'width:100%;aspect-ratio:16/9;border-radius:16px;margin-bottom:12px;' +
+    'background:var(--s1);display:flex;align-items:center;justify-content:center;' +
+    'text-align:center;padding:0 16px;color:var(--mu);font-size:13px;overflow:hidden';
+  container.prepend(box);
+
+  const show = src => {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+    img.onload = () => { box.textContent = ''; box.append(img); };
+    img.onerror = () => { box.textContent = 'Фото не открылось (формат или повреждённый файл)'; };
+    img.src = src;
+  };
+
+  if (photoCache.has(url)) { show(photoCache.get(url)); return; }
+
+  let lastErr = '';
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!box.isConnected) return;
+    box.textContent = attempt ? `Фото загружается… (попытка ${attempt + 1} из 3)` : 'Фото загружается…';
+
+    const ctrl = photoAbort = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const r = await fetch(attempt ? `${url}?r=${attempt}` : url, { signal: ctrl.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const blobUrl = URL.createObjectURL(await r.blob());
+      photoCache.set(url, blobUrl);
+      if (box.isConnected) show(blobUrl);
+      return;
+    } catch (e) {
+      if (!box.isConnected) return;   // карточку уже закрыли или перелистнули
+      lastErr = e.name === 'AbortError' ? 'нет ответа за 8 с'
+              : e.message && e.message.startsWith('HTTP') ? e.message
+              : 'ошибка сети';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  box.textContent = `Фото не загрузилось (${lastErr}). Нажмите, чтобы повторить`;
+  box.style.cursor = 'pointer';
+  box.onclick = () => { box.remove(); loadModelPhoto(container, url); };
+}
+
 let openedCardIndex = -1;
 
 function openCard(index) {
@@ -562,45 +615,11 @@ function openCard(index) {
 
   // Фотография модели
   if (cardCategory === 'Продукт') {
-    const img = document.createElement('img');
-
-    const brand = encodeURIComponent(t.brand);
+    const brand = encodeURIComponent(String(t.brand).trim());
     const name = encodeURIComponent(
-      t.topic.trim().replace(/[\\/:*?"<>|]/g, '_')
-);
-
-    img.alt = t.topic;
-
-    img.style.cssText = `
-      width: 100%;
-      max-height: 280px;
-      object-fit: contain;
-      border-radius: 16px;
-      margin-bottom: 12px;
-      display: none;
-    `;
-
-const base = `images/models/${brand}/${name}.webp`;
-const t0 = Date.now();
-let tries = 0;
-
-img.onload = () => {
-  img.style.display = 'block';
-  toast(`v2: фото ${img.naturalWidth}×${img.naturalHeight}, ${Date.now() - t0} мс`);
-};
-img.onerror = () => {
-  if (tries++ < 2) {
-    setTimeout(() => { img.src = `${base}?r=${tries}`; }, 600 * tries);
-  } else {
-    fetch(base, { cache: 'no-store' })
-      .then(r => tg.showAlert(`v3: ${base}\nHTTP ${r.status}, ${r.headers.get('content-type')}`))
-      .catch(e => tg.showAlert(`v3: ${base}\nОшибка сети: ${e.message}`));
-    img.remove();
-  }
-};
-img.src = base;
-
-    container.prepend(img);
+      String(t.topic).trim().replace(/[\\/:*?"<>|]/g, '_')
+    );
+    loadModelPhoto(container, `images/models/${brand}/${name}.webp`);
   }
 
 

@@ -231,6 +231,7 @@ function findMe() {
   });
 }
 function showScreen(id) {
+  if (cur === 'screen-card-view' && id !== cur && cancelModelPhoto) cancelModelPhoto();
   cur = id;
   document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id));
   try { ROOTS.includes(id) ? tg.BackButton.hide() : tg.BackButton.show(); } catch (e) {}
@@ -531,57 +532,112 @@ function showCardTopics(title, topics) {
   showScreen('screen-card-list');
 }
 
-// Загрузка фото модели через fetch: таймаут, повторы и статус прямо на карточке
-const photoCache = new Map();   // адрес фото -> blob-ссылка (на время сеанса)
-let photoAbort = null;
+// Фото берём из того же репозитория. HEAD указывает на его основную ветку.
+const modelPhotoRoots = [
+  './',
+  'https://raw.githubusercontent.com/valeriak280-dev/store-miniapp/HEAD/'
+];
+const photoCache = new Map();
+let preferredPhotoRoot = 0;
+let cancelModelPhoto = null;
 
-async function loadModelPhoto(container, url) {
-  if (photoAbort) photoAbort.abort();   // предыдущая карточка больше не нужна
+function loadModelPhoto(container, url) {
+  const cached = photoCache.get(url);
+  if (cached) {
+    photoCache.delete(url);
+    photoCache.set(url, cached);
+    container.prepend(cached);
+    return;
+  }
 
   const box = document.createElement('div');
   box.style.cssText = 'width:100%;aspect-ratio:16/9;border-radius:16px;margin-bottom:12px;' +
     'background:var(--s1);display:flex;align-items:center;justify-content:center;' +
-    'text-align:center;padding:0 16px;color:var(--mu);font-size:13px;overflow:hidden';
+    'text-align:center;color:var(--mu);font-size:13px;overflow:hidden';
+  box.textContent = 'Фото загружается…';
   container.prepend(box);
 
-  const show = src => {
-    const img = document.createElement('img');
-    img.alt = '';
-    img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
-    img.onload = () => { box.textContent = ''; box.append(img); };
-    img.onerror = () => { box.textContent = 'Фото не открылось (формат или повреждённый файл)'; };
-    img.src = src;
-  };
+  const first = preferredPhotoRoot;
+  const pending = new Set();
+  let backupTimer, retryTimer, deadline;
+  let backupStarted = false, retried = false, done = false;
 
-  if (photoCache.has(url)) { show(photoCache.get(url)); return; }
-
-  let lastErr = '';
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (!box.isConnected) return;
-    box.textContent = attempt ? `Фото загружается… (попытка ${attempt + 1} из 3)` : 'Фото загружается…';
-
-    const ctrl = photoAbort = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
-    try {
-      const r = await fetch(attempt ? `${url}?r=${attempt}` : url, { signal: ctrl.signal });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const blobUrl = URL.createObjectURL(await r.blob());
-      photoCache.set(url, blobUrl);
-      if (box.isConnected) show(blobUrl);
-      return;
-    } catch (e) {
-      if (!box.isConnected) return;   // карточку уже закрыли или перелистнули
-      lastErr = e.name === 'AbortError' ? 'нет ответа за 8 с'
-              : e.message && e.message.startsWith('HTTP') ? e.message
-              : 'ошибка сети';
-    } finally {
-      clearTimeout(timer);
+  function stop() {
+    done = true;
+    clearTimeout(backupTimer);
+    clearTimeout(retryTimer);
+    clearTimeout(deadline);
+    for (const img of pending) {
+      img.onload = img.onerror = null;
+      img.removeAttribute('src');
     }
+    pending.clear();
+    if (cancelModelPhoto === stop) cancelModelPhoto = null;
   }
 
-  box.textContent = `Фото не загрузилось (${lastErr}). Нажмите, чтобы повторить`;
-  box.style.cursor = 'pointer';
-  box.onclick = () => { box.remove(); loadModelPhoto(container, url); };
+  function offerRetry() {
+    if (done) return;
+    stop();
+    if (!box.isConnected) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn ghost';
+    button.textContent = 'Загрузить фото ещё раз';
+    button.onclick = () => {
+      if (!button.isConnected) return;
+      button.remove();
+      loadModelPhoto(container, url);
+    };
+    box.replaceWith(button);
+  }
+
+  function startBackup() {
+    if (done || backupStarted) return;
+    backupStarted = true;
+    clearTimeout(backupTimer);
+    requestPhoto(1 - first);
+  }
+
+  function requestPhoto(source, retry = false) {
+    if (done || !box.isConnected) return;
+    const img = new Image();
+    pending.add(img);
+    img.referrerPolicy = 'no-referrer';
+    img.alt = $('card-view-title').textContent;
+    img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+
+    img.onload = () => {
+      if (done) return;
+      pending.delete(img);
+      img.onload = img.onerror = null;
+      stop();
+      if (!box.isConnected) return;
+      preferredPhotoRoot = source;
+      box.replaceChildren(img);
+      // Сохраняем только проверенные изображения, не более 12 последних.
+      photoCache.set(url, box);
+      if (photoCache.size > 12) photoCache.delete(photoCache.keys().next().value);
+    };
+
+    img.onerror = () => {
+      if (done) return;
+      pending.delete(img);
+      img.onload = img.onerror = null;
+      if (!backupStarted) return startBackup();
+      if (pending.size) return;
+      if (retried) return offerRetry();
+      retried = true;
+      retryTimer = setTimeout(() => requestPhoto(first, true), 600);
+    };
+
+    img.src = modelPhotoRoots[source] + url + (retry ? '?retry=1' : '');
+  }
+
+  // При задержке не обрываем первый запрос. Показываем первое готовое фото.
+  cancelModelPhoto = stop;
+  deadline = setTimeout(offerRetry, 15000);
+  backupTimer = setTimeout(startBackup, 900);
+  requestPhoto(first);
 }
 
 let openedCardIndex = -1;
@@ -589,6 +645,7 @@ let openedCardIndex = -1;
 function openCard(index) {
   if (!currentCards[index]) return;
 
+  if (cancelModelPhoto) cancelModelPhoto();
   openedCardIndex = index;
 
   const t = currentCards[index];

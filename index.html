@@ -117,6 +117,9 @@ input:focus{border-color:var(--ac)}
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6.5 6.5 0 013.5 6"/></symbol>
+<symbol id="i-shoe" viewBox="0 0 24 24"><path d="M3 8c3 2 5 2 7-2l5 5c2 2 6 1 7 5v2a1 1 0 0 1-1 1H4a2 2 0 0 1-2-2v-5zM2 16h20M12 8l-2 2m5 1-2 2"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
 <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></symbol>
@@ -150,8 +153,8 @@ input:focus{border-color:var(--ac)}
   <div class="card ld" id="shift-list"></div></div>
 
 <div id="screen-training" class="screen"><h2>Обучение</h2>
+  <div class="grid" id="menu-training"></div>
   <div class="card"><div class="row"><span>Баллы</span><b id="user-score">0</b></div><div class="row"><span>Ошибки</span><b id="user-wrong">0</b></div></div>
-  <div class="grid"><button class="btn ghost" onclick="loadCards('Продукт')">Модели</button><button class="btn ghost" onclick="loadCards('Технология')">Технологии</button></div>
   <button class="btn" onclick="startQuiz()">Пройти квиз</button>
   <button class="btn ghost" onclick="loadLeaderboard()">Таблица лидеров</button></div>
 
@@ -291,6 +294,10 @@ $('menu-metrics').innerHTML =
   tile('clock', 'За неделю', 'План и отклонения', "loadMetrics('week')") +
   tile('users', 'Эффективность сотрудников', 'Продажи и выполнение плана', "showScreen('screen-efficiency')", 'wide') +
   tile('target', 'План на день', 'Цели по продажам', "showScreen('screen-plan')", 'wide');
+$('menu-training').innerHTML =
+  tile('shoe', 'Модели', 'По брендам', "loadCards('Продукт')") +
+  tile('chip', 'Технологии', 'Как работают', "loadCards('Технология')") +
+  tile('layers', 'Материалы', 'Все карточки', "loadCards('Материал')", 'wide');
 $('menu-admin').innerHTML =
   tile('list', 'Задачи', 'Для команды', 'loadTasks()') +
   tile('moon', 'Смена', 'Что передать', 'loadShift()') +
@@ -506,6 +513,24 @@ function loadCards(cat) {
   cardCategory = cat;
   const request = ++cardRequest;
 
+  if (cat === 'Материал') {
+    P['screen-card-list'] = 'screen-training';
+    currentCards = [];
+    $('card-list-title').textContent = 'Материалы';
+    const list = $('card-list-container');
+    list.innerHTML = '<p class="empty wide">Загрузка…</p>';
+    showScreen('screen-card-list');
+    gs('apiGetCards', [cat], data => {
+      if (request !== cardRequest || cur !== 'screen-card-list') return;
+      if (!data || data.category !== cat || !Array.isArray(data.topics)) {
+        list.innerHTML = '<p class="empty wide">Раздел материалов пока не подключён</p>';
+        return;
+      }
+      renderCardTopics(data.topics);
+    });
+    return;
+  }
+
   $('card-brands-title').textContent =
     cat === 'Продукт' ? 'Модели' : 'Технологии';
 
@@ -559,17 +584,18 @@ function openCardDirection(direction) {
 }
 
 function showCardTopics(title, topics) {
-  currentCards = topics;
-
   $('card-list-title').textContent = title;
+  renderCardTopics(topics);
+  showScreen('screen-card-list');
+}
 
+function renderCardTopics(topics) {
+  currentCards = topics;
   renderCardMenu(
     'card-list-container',
     topics.map(t => t.topic),
     index => openCard(index)
   );
-
-  showScreen('screen-card-list');
 }
 
 let openedCardIndex = -1;

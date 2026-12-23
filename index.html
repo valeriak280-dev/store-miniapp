@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Ared Riga</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script async id="tg-sdk" src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#0c0a0b;--s1:#171416;--s2:#221d20;--line:rgba(255,255,255,.08);--tx:#f6f2f3;--mu:#9a9094;--ac:#ff2b3a;--ac2:#c9111e;--ok:#38c47c;--er:#ff6471;--top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -129,6 +129,7 @@ input:focus{border-color:var(--ac)}
 
 <div id="screen-main" class="screen on">
   <div class="hero"><small id="hello"></small><h1 id="user-greeting">Ared Riga</h1></div>
+  <div class="card pad" id="connection" style="display:none" role="status"><div id="connection-text"></div><button class="btn ghost" onclick="location.reload()">Обновить</button></div>
   <div class="card kpi" id="kpi" style="display:none"></div>
   <div class="card kpi" id="me" style="display:none"></div>
   <div class="card pad" id="home-plan" style="display:none"></div>
@@ -192,22 +193,57 @@ input:focus{border-color:var(--ac)}
 <div class="toast" id="toast"></div>
 
 <script>
-const tg = (window.Telegram && window.Telegram.WebApp) || {ready(){}, expand(){}, onEvent(){}, isVersionAtLeast: () => false, platform: 'unknown', initDataUnsafe: {}, BackButton: {show(){}, hide(){}, onClick(){}}, HapticFeedback: {}};
-if (!window.Telegram) console.warn('telegram-web-app.js не загрузился');
 const $ = id => document.getElementById(id);
-tg.ready(); tg.expand();
-const ok = v => { try { return tg.isVersionAtLeast(v); } catch (e) { return false; } };
-const nat = ok('6.1') && tg.platform !== 'unknown';
-if (nat) document.body.classList.add('nat');
-tg.onEvent('fullscreenFailed', e => console.warn('Fullscreen failed:', e.error));
-try {
-  if (ok('8.0') && !tg.isFullscreen) tg.requestFullscreen();
-  if (ok('7.7')) tg.disableVerticalSwipes();
-  if (ok('6.1')) { tg.setHeaderColor('#0c0a0b'); tg.setBackgroundColor('#0c0a0b'); }
-  if (ok('7.10')) tg.setBottomBarColor('#0c0a0b');
-} catch (e) {}
-
-let userId = (tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id) || '';
+const launchData = new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || '';
+let launchUser = {};
+try { launchUser = JSON.parse(new URLSearchParams(launchData).get('user')) || {}; } catch (_) {}
+let tg = { initData: launchData, initDataUnsafe: {user: launchUser} };
+let userId = launchUser.id || '';
+let started = false;
+function connectTelegram() {
+  const sdk = window.Telegram && window.Telegram.WebApp;
+  if (!sdk || tg === sdk) return;
+  tg = sdk;
+  userId = sdk.initDataUnsafe?.user?.id || userId;
+  try { tg.ready(); tg.expand(); } catch (_) {}
+  try {
+    const ok = version => tg.isVersionAtLeast(version);
+    if (ok('6.1') && tg.platform !== 'unknown') {
+      tg.BackButton.onClick(back);
+      if (!ROOTS.includes(cur)) tg.BackButton.show();
+      document.body.classList.add('nat');
+    }
+    if (ok('8.0') && !tg.isFullscreen) tg.requestFullscreen();
+    if (ok('7.7')) tg.disableVerticalSwipes();
+    if (ok('6.1')) { tg.setHeaderColor('#0c0a0b'); tg.setBackgroundColor('#0c0a0b'); }
+    if (ok('7.10')) tg.setBottomBarColor('#0c0a0b');
+  } catch (_) {}
+  if (!started && tg.initData) startHome();
+}
+function openApp() {
+  if (window.Telegram?.WebApp) connectTelegram();
+  else {
+    // Сообщаем о готовности интерфейса, даже если библиотека ещё в пути.
+    try {
+      if (window.TelegramWebviewProxy) {
+        window.TelegramWebviewProxy.postEvent('web_app_ready', '{}');
+      } else if (window.parent !== window) {
+        window.parent.postMessage(JSON.stringify({eventType:'web_app_ready',eventData:{}}), 'https://web.telegram.org');
+      }
+    } catch (_) {}
+    $('tg-sdk').addEventListener('load', connectTelegram, {once:true});
+  }
+  if (tg.initData || launchData) startHome();
+  else {
+    setTimeout(() => {
+      if (!started) showConnection('Не получены данные Telegram. Закрой приложение и открой заново из меню бота.');
+    }, 5000);
+  }
+}
+function showConnection(message) {
+  $('connection-text').textContent = message;
+  $('connection').style.display = 'block';
+}
 let isAdmin = false, currentCards = [];
 
 // все обращения к серверу идут через одну функцию
@@ -221,21 +257,58 @@ const cget = k => { try { const v = JSON.parse(localStorage.getItem(k)); return 
 const cset = (k, d) => { try { localStorage.setItem(k, JSON.stringify({ t: Date.now(), d })); } catch (e) {} };
 const cdrop = name => { try { Object.keys(localStorage).filter(k => k.startsWith(`ared1:${userId}:${name}:`)).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
 const inflight = {};
+async function requestData(name, args, retry) {
+  const controller = new AbortController();
+  const timer = CACHEABLE.includes(name) ? setTimeout(() => controller.abort(), 15000) : null;
+  let result;
+  try {
+    const response = await fetch(GAS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: name, args, initData: tg.initData || launchData }),
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    result = await response.json();
+  } catch (error) {
+    if (!retry) throw error;
+    await new Promise(resolve => setTimeout(resolve, 800));
+    return requestData(name, args, false);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (result.error) throw new Error(result.error);
+  return result.data;
+}
 const gs = (name, args, cb) => {
+  if (!tg.initData && !launchData) return toast('Открой приложение из меню бота в Telegram');
   const cache = CACHEABLE.includes(name), key = ckey(name, args);
   if (cache) { const c = cget(key); if (c !== undefined) cb(c); }
-  if (inflight[key]) { inflight[key].push(cb); return; }   // такой же запрос уже идёт
+  if (inflight[key]) { inflight[key].push(cb); return; }
   inflight[key] = [cb];
-  fetch(GAS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: name, args, initData: tg.initData })
-  }).then(r => r.json()).then(r => {
-    if (r.error) throw new Error(r.error);
-    if (cache) cset(key, r.data); else (DROP[name] || []).forEach(cdrop);
+  requestData(name, args, cache).then(data => {
+    if (cache) cset(key, data); else (DROP[name] || []).forEach(cdrop);
     const cbs = inflight[key]; delete inflight[key];
-    cbs.forEach(f => f(r.data));
-  }).catch(e => { delete inflight[key]; console.warn(name, e); toast('Не удалось загрузить данные'); });
+    if (name === 'apiGetUserContext') {
+      clearTimeout(homeTimer);
+      $('connection').style.display = 'none';
+    }
+    cbs.forEach(f => f(data));
+  }).catch(e => {
+    delete inflight[key];
+    console.warn(name, e);
+    if (name === 'apiGetUserContext') {
+      clearTimeout(homeTimer);
+      showConnection(/unauthorized|forbidden/i.test(e.message)
+        ? 'Нет доступа. Открой приложение заново из меню бота.'
+        : 'Не удалось получить данные Google Apps Script. Проверь соединение или смени сервер VPN.');
+    } else if (name === 'apiGetCards' && args[0] === cardCategory) {
+      const menu = $(cardCategory === 'Материал' ? 'card-list-container' : 'card-brands-container');
+      if (menu.textContent.trim() === 'Загрузка…') {
+        menu.innerHTML = '<button class="btn ghost wide" onclick="loadCards(cardCategory)">Загрузить карточки ещё раз</button>';
+      }
+    } else toast('Не удалось загрузить данные');
+  });
 };
 const ic = n => `<svg class="i"><use href="#i-${n}"/></svg>`;
 const row = (l, v, x = '') => `<div class="row"><span>${l}</span><b>${v}${x}</b></div>`;
@@ -284,7 +357,7 @@ function showScreen(id) {
   scrollTo(0, 0);
 }
 function back() { showScreen(P[cur] || 'screen-main'); }
-try { tg.BackButton.onClick(back); } catch (e) {}
+
 document.querySelectorAll('.screen:not(#screen-main)').forEach(s => ROOTS.includes(s.id) || s.insertAdjacentHTML('afterbegin', `<button class="back" onclick="back()">${ic('chev')} Назад</button>`));
 renderTabs();
 
@@ -304,7 +377,13 @@ $('menu-admin').innerHTML =
   tile('sun', 'Рутина дня', 'Рутина и собрание', "showScreen('screen-day')", 'wide');
 
 // инициализация
-addEventListener('DOMContentLoaded', () => {
+let homeTimer;
+addEventListener('DOMContentLoaded', openApp);
+function startHome() {
+  if (started) return;
+  started = true;
+  $('connection').style.display = 'none';
+  homeTimer = setTimeout(() => showConnection('Меню уже доступно. Ждём ответа Google Apps Script…'), 8000);
   const h = new Date().getHours();
   $('hello').textContent = h < 5 || h >= 22 ? 'Доброй ночи' : h < 12 ? 'Доброе утро' : h < 18 ? 'Добрый день' : 'Добрый вечер';
 
@@ -357,7 +436,7 @@ gs('apiGetPlan', [], p => {
   });
 
   loadEfficiencyList();
-});
+}
 
 // показатели
 let MP = null, PL = null;
@@ -543,7 +622,10 @@ function loadCards(cat) {
     if (request !== cardRequest) return;
 
     cardCatalog = data.topics || [];
-    const brands = (data.brands || []).slice().sort((a, b) => isOther(a) - isOther(b));
+    const brands = (data.brands || []).filter(brand =>
+      String(brand || '').trim() && (!/^без бренда$/i.test(brand.trim()) ||
+        cardCatalog.some(t => t.brand === brand))
+    ).sort((a, b) => isOther(a) - isOther(b));
 
     renderCardMenu('card-brands-container', brands, index => {
       openCardBrand(brands[index]);

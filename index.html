@@ -108,6 +108,21 @@ input:focus{border-color:var(--ac)}
 .chips{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
 .chips b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
 .chips small{color:var(--mu);font-size:12px}
+.lesson{font-size:15px;line-height:1.55;overflow-wrap:anywhere;color:#e9e4e6;padding-bottom:16px}
+.lesson p,.lesson h3,.lesson ul,.lesson blockquote{margin:0 0 15px;white-space:pre-line}
+.lesson h3{font-size:21px;line-height:1.25;margin-top:24px;color:var(--tx)}
+.lesson strong{color:var(--tx)}
+.lesson ul{padding-left:21px}
+.lesson li+li{margin-top:9px}
+.lesson li::marker{color:var(--ac)}
+.lesson blockquote{text-align:center;font-style:italic;color:var(--tx);font-size:18px;margin:24px 6px}
+.lesson blockquote::before{content:"";display:block;background:var(--ac);width:44px;height:3px;border-radius:4px;margin:0 auto 12px}
+.lesson .goal,.lesson .note,.lesson .phrases{padding:14px 16px;background:var(--s1);border-radius:16px;margin-bottom:14px}
+.lesson .note{border-left:3px solid var(--ac)}
+.lesson .phrases ul{margin:8px 0 0}
+.lesson .yes strong,.lesson .yes li::marker{color:var(--ok)}
+.lesson .yes li{font-style:italic}
+.lesson .no strong,.lesson .no li::marker{color:var(--er)}
 </style>
 </head>
 <body>
@@ -288,7 +303,8 @@ async function requestData(name, args, retry) {
 }
 const gs = (name, args, cb) => {
   if (!tg.initData && !launchData) return toast('Открой приложение из меню бота в Telegram');
-  const cache = CACHEABLE.includes(name), key = ckey(name, args);
+  const cache = CACHEABLE.includes(name), key = ckey(name, args) +
+    (name === 'apiGetCards' && ['Культура сервиса','Sneaker SPA'].includes(args[0]) ? ':lessons1' : '');
   if (cache) { const c = cget(key); if (c !== undefined) cb(c); }
   if (inflight[key]) { inflight[key].push(cb); return; }
   inflight[key] = [cb];
@@ -618,6 +634,11 @@ function loadCards(cat) {
         list.innerHTML = '<p class="empty wide">Раздел пока не подключён</p>';
         return;
       }
+      if (data.notice) {
+        list.innerHTML = '<p class="empty wide"></p>';
+        list.firstElementChild.textContent = data.notice;
+        return;
+      }
       renderCardTopics(data.topics);
     });
     return;
@@ -695,12 +716,48 @@ function renderCardTopics(topics) {
 
 let openedCardIndex = -1;
 
+function lessonHTML(blocks) {
+  const escape = value => String(value || '').replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const html = blocks.map(block => {
+    const type = block.type;
+    const text = escape(block.text);
+    const accent = escape(block.accent);
+    const line = (accent ? '<strong>' + accent + '</strong> ' : '') + text;
+    if (type === 'подзаголовок') return '<h3>' + line + '</h3>';
+    if (type === 'формула') return '<blockquote>' + line + '</blockquote>';
+    if (type === 'цель' || type === 'важно') {
+      const goal = type === 'цель';
+      const label = accent || (goal ? 'Цель этапа' : 'Важно');
+      return '<p class="' + (goal ? 'goal' : 'note') + '"><strong>' +
+        label + (/[.:!?]$/.test(label) ? '' : ':') + '</strong> ' + text + '</p>';
+    }
+    if (type === 'правило') return '<ul><li>' + line + '</li></ul>';
+    if (['список','используй','не используй'].includes(type)) {
+      const items = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const list = items.length ? '<ul>' + items.map(s => '<li>' + s + '</li>').join('') + '</ul>' : '';
+      const yes = type === 'используй';
+      const plain = type === 'список';
+      const label = accent || (plain ? '' : yes ? 'Используй' : 'Не используй');
+      return '<div class="' + (plain ? '' : 'phrases ' + (yes ? 'yes' : 'no')) + '">' +
+        (label ? '<strong>' + label + '</strong>' : '') + list + '</div>';
+    }
+    return '<p>' + line + '</p>';
+  }).join('');
+  return '<article class="lesson">' + html + '</article>';
+}
+
 function openCard(index) {
   const t = currentCards[index];
   if (!t) return;
   openedCardIndex = index;
 
   $('card-view-title').textContent = t.topic;
+  if (Array.isArray(t.blocks)) {
+    $('card-view-container').innerHTML = lessonHTML(t.blocks);
+    showScreen('screen-card-view');
+    return;
+  }
 
   let h = '';
   let description = '';

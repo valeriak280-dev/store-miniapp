@@ -123,6 +123,8 @@ input:focus{border-color:var(--ac)}
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 7M18 14a6.5 6.5 0 013.5 6"/></symbol>
 <symbol id="i-shoe" viewBox="0 0 24 24"><path d="M3 8c3 2 5 2 7-2l5 5c2 2 6 1 7 5v2a1 1 0 0 1-1 1H4a2 2 0 0 1-2-2v-5zM2 16h20M12 8l-2 2m5 1-2 2"/></symbol>
 <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></symbol>
+<symbol id="i-service" viewBox="0 0 24 24"><path d="M3 19v-3a9 8 0 1 1 4 3l-4 2z"/><path d="M8.5 10h.1m6.8 0h.1M9 13c1.5 2 4.5 2 6 0"/></symbol>
+<symbol id="i-spa" viewBox="0 0 24 24"><path d="M10 3C8 7 3 12 3 15a7 7 0 0 0 14 0c0-1.3-.7-2.8-1.8-4.5M10 3l2.5 4M7 15a3 3 0 0 0 3 3M18 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></symbol>
 <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
 <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
@@ -307,7 +309,7 @@ const gs = (name, args, cb) => {
         ? 'Нет доступа. Открой приложение заново из меню бота.'
         : 'Не удалось получить данные Google Apps Script. Проверь соединение или смени сервер VPN.');
     } else if (name === 'apiGetCards' && args[0] === cardCategory) {
-      const menu = $(cardCategory === 'Материал' ? 'card-list-container' : 'card-brands-container');
+      const menu = $(directCardTitles.has(cardCategory) ? 'card-list-container' : 'card-brands-container');
       if (menu.textContent.trim() === 'Загрузка…') {
         menu.innerHTML = '<button class="btn ghost wide" onclick="loadCards(cardCategory)">Загрузить карточки ещё раз</button>';
       }
@@ -374,7 +376,9 @@ $('menu-metrics').innerHTML =
 $('menu-training').innerHTML =
   tile('shoe', 'Модели', 'По брендам', "loadCards('Продукт')") +
   tile('chip', 'Технологии', 'Как работают', "loadCards('Технология')") +
-  tile('layers', 'Материалы', 'Все карточки', "loadCards('Материал')", 'wide');
+  tile('layers', 'Материалы', 'Все карточки', "loadCards('Материал')", 'wide') +
+  tile('service', 'Культура сервиса', 'Работа с гостями', "loadCards('Культура сервиса')") +
+  tile('spa', 'Sneaker SPA', 'Уход за обувью', "loadCards('Sneaker SPA')");
 $('menu-admin').innerHTML =
   tile('list', 'Задачи', 'Для команды', 'loadTasks()') +
   tile('moon', 'Смена', 'Что передать', 'loadShift()') +
@@ -559,6 +563,11 @@ function addShiftTask() {
 
 // обучение
 
+const directCardTitles = new Map([
+  ['Материал', 'Материалы'],
+  ['Культура сервиса', 'Культура сервиса'],
+  ['Sneaker SPA', 'Sneaker SPA']
+]);
 let cardCatalog = [];
 let cardCategory = '';
 let cardBrandTopics = [];
@@ -596,17 +605,17 @@ function loadCards(cat) {
   cardCategory = cat;
   const request = ++cardRequest;
 
-  if (cat === 'Материал') {
+  if (directCardTitles.has(cat)) {
     P['screen-card-list'] = 'screen-training';
     currentCards = [];
-    $('card-list-title').textContent = 'Материалы';
+    $('card-list-title').textContent = directCardTitles.get(cat);
     const list = $('card-list-container');
     list.innerHTML = '<p class="empty wide">Загрузка…</p>';
     showScreen('screen-card-list');
     gs('apiGetCards', [cat], data => {
       if (request !== cardRequest || cur !== 'screen-card-list') return;
       if (!data || data.category !== cat || !Array.isArray(data.topics)) {
-        list.innerHTML = '<p class="empty wide">Раздел материалов пока не подключён</p>';
+        list.innerHTML = '<p class="empty wide">Раздел пока не подключён</p>';
         return;
       }
       renderCardTopics(data.topics);

@@ -97,13 +97,16 @@ input:focus{border-color:var(--ac)}
 .lesson .yes strong,.lesson .yes li::marker{color:var(--ok)}
 .lesson .yes li{font-style:italic}
 .lesson .no strong,.lesson .no li::marker{color:var(--er)}
-.lesson.card-article{padding:4px 2px 12px}
-.card-article .intro{font-size:16px;line-height:1.55;color:var(--tx);margin-bottom:20px}
+.lesson.card-article{padding:4px 0 12px}
+.card-article .intro{font-size:16px;line-height:1.5;color:var(--tx);margin:0 2px 18px}
 .card-article h3:first-child{margin-top:0}
-.card-article ul{padding-left:19px;color:#d5cfd2}
-.card-article li{padding-left:2px}
-.card-article li+li{margin-top:12px}
-.card-article li::marker{font-size:.9em}
+.card-article .benefits{background:var(--s1);border-radius:16px;padding:15px 16px;margin-bottom:16px}
+.card-article .benefits h3{margin:0 0 12px;font-size:19px;letter-spacing:-.02em}
+.card-article .benefits ul{list-style:none;margin:0;padding:0;color:#eee9eb;line-height:1.45}
+.card-article .benefits li{position:relative;padding-left:19px}
+.card-article .benefits li::before{content:"";position:absolute;top:.725em;left:1px;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:var(--ac)}
+.card-article .benefits li+li{margin-top:11px;padding-top:11px;border-top:1px solid rgba(255,255,255,.13)}
+.card-article .benefits li+li::before{top:calc(.725em + 11px)}
 .card-article blockquote{font-size:15px;color:#ded6da;line-height:1.55;margin:22px 4px 4px;text-wrap:pretty}
 .card-article blockquote::before{height:2px;width:36px}
 </style>
@@ -738,7 +741,9 @@ function cardArticleHTML(items) {
   let points = [];
   function finishList() {
     if (!points.length) return;
-    body += '<ul>' + points.join('') + '</ul>';
+    const heading = body ? '' : '<h3>Преимущества</h3>';
+    body += '<section class="benefits">' + heading +
+      '<ul role="list">' + points.join('') + '</ul></section>';
     points = [];
   }
 
@@ -755,9 +760,11 @@ function cardArticleHTML(items) {
         join = /^[А-ЯЁA-Z]/.test(text) ? '. ' : ' — ';
       }
       points.push('<li><strong>' + escape(title) + '</strong>' + join + escape(text) + '</li>');
+    } else if (text) {
+      points.push('<li>' + escape(text) + '</li>');
     } else {
       finishList();
-      body += title ? '<h3>' + escape(title) + '</h3>' : '<p>' + escape(text) + '</p>';
+      body += '<h3>' + escape(title) + '</h3>';
     }
   }
   finishList();
